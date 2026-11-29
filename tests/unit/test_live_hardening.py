@@ -286,7 +286,7 @@ def test_format_coverage_names_reasons():
         {"sq_id": "sq-3", "status": "blocked", "reason": "turn budget (40) exhausted before dispatch"},
     ]
     summary, detail = format_coverage(rows)
-    assert summary == "coverage 1/3 answered"
+    assert summary == "coverage 1/3 answered (turn cap)"
     assert detail == (
         "coverage: sq-1 answered · sq-2 partial — subagent turn cap (9) reached before submit_report"
         " · sq-3 blocked — turn budget (40) exhausted before dispatch"

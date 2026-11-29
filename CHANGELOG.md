@@ -4,6 +4,18 @@
 
 ### Fixed
 
+- **A run could report `done` with nothing answered.** `done` meant every
+  sentence passed its checks and no budget cut research short; subquestions
+  that ended `partial` or `blocked` (a subagent out of turns, an unreadable
+  primary source, no sources found) did not count. `done` now also requires
+  every planned subquestion to have ended `answered`, after gap-fill and
+  coverage retries. The harness's own follow-up rows (`sq-gap-*`, `sq-cov-*`)
+  do not count against it. The footer names the commonest cause:
+  `partial · coverage 0/3 answered (turn cap)`. (`run_status` 1)
+
+  Scripts that read the exit code will see 3 where they saw 0 for such runs,
+  and `parsec refresh` and `parsec watch`, which treat any run that is not
+  `done` as a material change, will report one more often.
 - **Intake merged premises that said different things.** Two premises were
   treated as one fact when their words overlapped by 80%, so one changed word
   in a sentence of any length passed: "is safe" merged with "is not safe",

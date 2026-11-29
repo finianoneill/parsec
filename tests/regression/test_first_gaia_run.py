@@ -279,7 +279,6 @@ def test_g10_the_last_subagent_turn_is_reserved_for_the_report(ask):
     assert "before submit_report" not in row["reason"]
 
 
-@pytest.mark.xfail(strict=True, reason="G11: fixed by the honest run status (run_status 1)")
 def test_g11_a_run_with_an_unanswered_subquestion_does_not_end_done(ask):
     """Every sentence of the report passes its checks, but the only
     subquestion was reported partial. The question was not answered, so the

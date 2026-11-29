@@ -170,8 +170,10 @@ def test_blocked_subquestion_is_explicit(tmp_path, m3_transport, m3_fixtures_pat
     data_dir = tmp_path / "data"
     exit_code = run_ask(data_dir, m3_fixtures_path, "m3-blocked-session")
     out = json.loads(capsys.readouterr().out)
-    assert exit_code == 0
-    assert out["status"] == "done"  # blocked-with-reason is a resolved ledger state
+    # blocked-with-reason is a resolved ledger state — the writer may run —
+    # but half the question went unanswered, so the run is not `done`
+    assert exit_code == cli.EXIT_PARTIAL
+    assert out["status"] == "partial"
     assert out["coverage"] == {"sq-1": "answered", "sq-2": "blocked"}
 
     conn = open_db(data_dir / "parsec.db")
