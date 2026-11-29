@@ -244,7 +244,6 @@ BRIDGE_ANSWER = (
 NO_LENGTH = "no source found for the length of the Calder bridge"
 
 
-@pytest.mark.xfail(strict=True, reason="G10: fixed by the reserved submit turn (subagent_submit 1)")
 def test_g10_the_last_subagent_turn_is_reserved_for_the_report(ask):
     """A subagent that spends every turn gathering is made to hand in what
     it has: its last permitted call can only be submit_report, and the

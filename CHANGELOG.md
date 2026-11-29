@@ -4,6 +4,18 @@
 
 ### Fixed
 
+- **A subagent that ran out of turns lost its report.** Every model call
+  counts against a subagent's turn cap and nothing kept one back for
+  `submit_report`, so a subagent that spent its turns gathering ended "turn cap
+  reached before submit_report": its premises survived, its findings,
+  computations, declared conflicts and dead ends did not. The nudge on the
+  final turn asked for `record_premises` and `submit_report` together, which
+  cannot work — a report cannot cite premises recorded in the same response.
+  The last turn is now reserved: a warning with two turns left, then a final
+  turn on which `submit_report` is the only tool the subagent can call. A
+  forced report that breaks a rule keeps everything in it that does not, and
+  says what was dropped. A `partial` subquestion now records why, where it
+  used to record nothing. (`subagent_submit` 1)
 - **A run could report `done` with nothing answered.** `done` meant every
   sentence passed its checks and no budget cut research short; subquestions
   that ended `partial` or `blocked` (a subagent out of turns, an unreadable
