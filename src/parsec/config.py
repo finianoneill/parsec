@@ -92,13 +92,15 @@ class EffortLimits(BaseModel):
 MIN_SUBAGENT_TURNS = 3
 
 
-def effort_limits(effort: str, budgets: Budgets) -> EffortLimits:
+def effort_limits(effort: str, budgets: Budgets, reserved_turns: int = 2) -> EffortLimits:
     """quick: one subagent, few calls, no gap-fill. standard: small fan-out.
     deep (and anything unrecognized — the v1-compatible default): the full
     configured caps. Every tier is additionally clamped to the number of
-    subquestions the TURN budget can actually dispatch (decomposer and
-    writer take a turn each) — the caps must agree with each other."""
-    turn_fit = max(1, (budgets.max_turns - 2) // MIN_SUBAGENT_TURNS)
+    subquestions the TURN budget can actually dispatch — the caps must agree
+    with each other. reserved_turns is what research cannot spend: one each
+    for the decomposer and the writer, and a third for the compute step in
+    sessions that have one."""
+    turn_fit = max(1, (budgets.max_turns - reserved_turns) // MIN_SUBAGENT_TURNS)
     if effort == "quick":
         return EffortLimits(
             max_subquestions=1,
@@ -142,7 +144,7 @@ def effort_limits(effort: str, budgets: Budgets) -> EffortLimits:
 #   0.1.0  everything in LEGACY_BEHAVIOUR
 #   0.2.0  sentence_check 1, claim_credence 2, derivations 2, recency 2
 # In development for 0.2.1 (recorded as "<n>-dev" until it ships):
-#   claim_credence 3, run_status 1, subagent_submit 1
+#   claim_credence 3, run_status 1, subagent_submit 1, compute_step 1
 # The prompt and schema bytes of both are pinned in
 # tests/unit/test_prompt_golden.py, and recordings made by each are replayed
 # on every run (tests/fixtures/recordings/).
@@ -155,6 +157,7 @@ LEGACY_BEHAVIOUR: dict[str, BehaviourVersion] = {
     "recency": 1,          # 1: decay keyed on fetch time and newest source
     "run_status": 0,       # 0: `done` ignores how the subquestions ended
     "subagent_submit": 0,  # 0: nothing keeps a turn back for submit_report
+    "compute_step": 0,     # 0: only a subagent can compute, from its own premises
 }
 # What a session started today records. Each correctness change bumps its own
 # entry here, together with the code that reads it.
@@ -175,6 +178,10 @@ CURRENT_BEHAVIOUR: dict[str, BehaviourVersion] = {
     # tool_choice, a warning the turn before), a forced report keeps what is
     # valid in it, and a partial coverage row records why (loop.turns).
     "subagent_submit": "1-dev",
+    # 1: between research and the writer, one orchestrator call may derive
+    # figures from premises recorded under any subquestion, as chains the
+    # harness recomputes (loop.compute); one turn is reserved for it.
+    "compute_step": "1-dev",
     # 2: premises are verbatim (no transform_note); a derived figure is a
     # `computes` finding the harness recomputes; a finding's numbers must
     # come from its premises.
@@ -271,6 +278,7 @@ class RunConfig(BaseModel):
     recency: BehaviourVersion = LEGACY_BEHAVIOUR["recency"]
     run_status: BehaviourVersion = LEGACY_BEHAVIOUR["run_status"]
     subagent_submit: BehaviourVersion = LEGACY_BEHAVIOUR["subagent_submit"]
+    compute_step: BehaviourVersion = LEGACY_BEHAVIOUR["compute_step"]
     # The session's reference time for "now", fixed at creation so nothing
     # downstream reads a clock (T4). None on recordings that predate it.
     # Recorded but not yet read by any behaviour.
@@ -361,6 +369,13 @@ class RunConfig(BaseModel):
         if behaviour_level(self.recency) >= 2 and behaviour_level(self.derivations) < 2:
             raise ValueError(
                 f"recency {self.recency!r} requires derivations >= 2 "
+                f"(got derivations {self.derivations!r})"
+            )
+        # The compute step records `computes` findings, which exist only
+        # where derived figures are computations.
+        if behaviour_level(self.compute_step) >= 1 and behaviour_level(self.derivations) < 2:
+            raise ValueError(
+                f"compute_step {self.compute_step!r} requires derivations >= 2 "
                 f"(got derivations {self.derivations!r})"
             )
         return self

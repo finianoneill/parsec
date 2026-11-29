@@ -67,11 +67,13 @@ async def test_refresh_carries_stable_and_reresearches_volatile(
     events = event_log.read(refreshed)
 
     # The brief was seeded — zero planning calls: every research LLM call is
-    # sq-2's, and the orchestrator's only call is the writer.
+    # sq-2's, and the orchestrator's only calls are the compute step and the
+    # writer.
     briefs = [ev for ev in events if ev.event_type == EventType.RESEARCH_BRIEF]
     assert len(briefs) == 1 and briefs[0].payload["seeded_from"] == parent
     llm_streams = [ev.stream_id for ev in events if ev.event_type == EventType.LLM_REQUEST]
-    assert llm_streams == ["sq-2", "sq-2", "sq-2", "orchestrator"]
+    assert llm_streams == ["sq-2", "sq-2", "sq-2", "orchestrator", "orchestrator"]
+    assert len([ev for ev in events if ev.event_type == EventType.COMPUTATIONS_CHECKED]) == 1
 
     # The split is journaled with reasons, and only sq-2 dispatched.
     (seeded,) = [ev for ev in events if ev.event_type == EventType.REFRESH_SEEDED]

@@ -59,6 +59,7 @@ from parsec.loop.citations import (
     mark_unverified,
     write_claims,
 )
+from parsec.loop.compute import run_compute_step
 from parsec.loop.states import AgentState, StateMachine
 from parsec.loop.status import unanswered_subquestions
 from parsec.loop.structured import (
@@ -257,7 +258,7 @@ class OrchestratorLoop:
         # Brief state: scope rides in subagent prompts; effort limits are the
         # harness-enforced dispatch caps. Defaults = full configured caps.
         self.brief_scope = ""
-        self.effort_limits: EffortLimits = effort_limits("deep", config.budgets)
+        self.effort_limits: EffortLimits = effort_limits("deep", config.budgets)  # see _plan
         # M14.2 refresh seed: when set, the plan is seeded from a prior
         # session's recorded brief (no decomposition call) and its
         # stable-evidence subquestions carry forward instead of
@@ -296,6 +297,11 @@ class OrchestratorLoop:
         # WS2: subquestions carry a target time and premises are dated.
         self.dated = behaviour_level(config.recency) >= 2
         self._brief_model = BriefSubmissionV2 if self.dated else BriefSubmission
+        # G9: a compute step before each writer pass, with a turn kept for
+        # it. What research may not spend: the writer's turn, plus that one.
+        self.compute_step = behaviour_level(config.compute_step) >= 1
+        self._turns_held_back = 2 if self.compute_step else 1
+        self._computed_over: tuple[str, ...] | None = None  # premises the step last saw
         # G10: a subagent's last turn is reserved for submit_report.
         self.submit_reserved = behaviour_level(config.subagent_submit) >= 1
         # G11: `done` also requires every planned subquestion answered.
@@ -374,6 +380,8 @@ class OrchestratorLoop:
             coverage_rounds = 0
             retried_sqs: set[str] = set()
             while True:
+                if self.compute_step:
+                    await run_compute_step(self, sm)
                 sm.transition(AgentState.WRITING, "writer over premises/findings")
                 self._notify(sm)
                 answer, writer_messages = await self._writer_phase()
@@ -541,7 +549,9 @@ class OrchestratorLoop:
 
         self.brief_scope = brief.scope
         # WS-F.4: the effort estimate becomes harness-enforced dispatch caps.
-        self.effort_limits = effort_limits(brief.effort, cfg.budgets)
+        self.effort_limits = effort_limits(
+            brief.effort, cfg.budgets, reserved_turns=1 + self._turns_held_back
+        )
         questions = brief.questions[: self.effort_limits.max_subquestions]
         targets: list[str | None] = [None] * len(questions)
         if self.dated:
@@ -928,7 +938,7 @@ class OrchestratorLoop:
         Without this, early subagents run to their full cap and starve the
         tail of the plan into "blocked before dispatch". Snapshotted at the
         dispatch boundary, like the wave allowance."""
-        remaining_turns = self.config.budgets.max_turns - 1 - self.turns
+        remaining_turns = self.config.budgets.max_turns - self._turns_held_back - self.turns
         share = max(1, remaining_turns // max(1, remaining_sqs))
         return min(self.effort_limits.max_turns_per_subagent, share)
 
@@ -1738,7 +1748,7 @@ class OrchestratorLoop:
             return False
         if self.ledger.spent_tokens(sid) > b.max_total_tokens * (1.0 - keep):
             return False
-        return b.max_turns - 1 - self.turns >= MIN_SUBAGENT_TURNS + 1
+        return b.max_turns - self._turns_held_back - self.turns >= MIN_SUBAGENT_TURNS + 1
 
     async def _coverage_gap_fill(self, row: sqlite3.Row, coverage_rounds: int) -> None:
         """Re-dispatch one PARTIAL subquestion with its shortfall named. If
@@ -2026,7 +2036,7 @@ class OrchestratorLoop:
                 raise  # hard breach: not even a writer call is affordable
             self.gate_reason = _cap_reason(exc)
             return True
-        if self.turns >= self.config.budgets.max_turns - 1:
+        if self.turns >= self.config.budgets.max_turns - self._turns_held_back:
             self.gate_reason = f"turn budget ({self.config.budgets.max_turns}) exhausted"
             return True
         # Writer wall reserve (M15.8): stop research while the writer still

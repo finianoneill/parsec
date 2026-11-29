@@ -48,11 +48,16 @@ def run_demo(tmp_path, monkeypatch, capsys):
             "SELECT session_id, status, answer_blob FROM sessions WHERE parent_session_id IS NULL"
         ).fetchone()
         blobs = BlobStore(data_dir / "blobs")
-        writer_calls = conn.execute(
-            "SELECT COUNT(*) FROM events WHERE session_id=? AND event_type='llm_request'"
-            " AND stream_id='orchestrator'",
-            (row["session_id"],),
-        ).fetchone()[0] - 1  # minus the decomposer
+        orchestrator_calls, compute_calls = (
+            conn.execute(sql, (row["session_id"],)).fetchone()[0]
+            for sql in (
+                "SELECT COUNT(*) FROM events WHERE session_id=? AND event_type='llm_request'"
+                " AND stream_id='orchestrator'",
+                "SELECT COUNT(*) FROM events WHERE session_id=?"
+                " AND event_type='computations_checked'",
+            )
+        )
+        writer_calls = orchestrator_calls - 1 - compute_calls  # minus decomposer and compute step
         return {
             "code": code, "session_id": row["session_id"], "status": row["status"],
             "answer": blobs.get_text(row["answer_blob"]), "writer_calls": writer_calls,
