@@ -37,6 +37,7 @@ from parsec.config import (
 from parsec.db.connection import open_db
 from parsec.gateway.gateway import ModelGateway
 from parsec.loop.agent import OrchestratorLoop
+from parsec.loop.status import shortfall
 from parsec.retrieval.embeddings import EmbeddingCache, HashedNgramEmbedder
 from parsec.retrieval.fetcher import USER_AGENT, Fetcher
 from parsec.retrieval.providers import build_search_provider
@@ -554,12 +555,19 @@ class SteeringReader:
 
 
 def format_coverage(rows: list[dict]) -> tuple[str, str]:
-    """(summary, detail) for the run footer: "coverage 1/4 answered", and the
-    per-row line carrying the ledger's recorded reason on every row that did
-    not end answered — "sq-1 partial — subagent turn cap (9) reached before
+    """(summary, detail) for the run footer. The summary is the count, plus
+    the commonest cause when a planned subquestion went unanswered:
+    "coverage 1/4 answered (turn cap)". The detail is the per-row line
+    carrying the ledger's recorded reason on every row that did not end
+    answered — "sq-1 partial — subagent turn cap (9) reached before
     submit_report" says what a bare "partial" never did."""
     answered = sum(1 for r in rows if r["status"] == "answered")
     summary = f"coverage {answered}/{len(rows)} answered"
+    cause = shortfall(rows)
+    if cause:
+        # Why the question was not fully answered, next to the status it
+        # explains: "partial · coverage 0/3 answered (turn cap)".
+        summary += f" ({cause})"
     parts = []
     for r in sorted(rows, key=lambda r: r["sq_id"]):
         part = f"{r['sq_id']} {r['status']}"

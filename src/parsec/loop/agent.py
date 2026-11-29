@@ -60,6 +60,7 @@ from parsec.loop.citations import (
     write_claims,
 )
 from parsec.loop.states import AgentState, StateMachine
+from parsec.loop.status import unanswered_subquestions
 from parsec.loop.structured import (
     BriefSubmission,
     BriefSubmissionV2,
@@ -290,6 +291,8 @@ class OrchestratorLoop:
         # WS2: subquestions carry a target time and premises are dated.
         self.dated = behaviour_level(config.recency) >= 2
         self._brief_model = BriefSubmissionV2 if self.dated else BriefSubmission
+        # G11: `done` also requires every planned subquestion answered.
+        self.run_status = behaviour_level(config.run_status)
         # Optional progress hook for the live CLI view; called with snapshots.
         self.reporter: Callable[[dict], None] | None = None
 
@@ -440,22 +443,29 @@ class OrchestratorLoop:
 
             answer_blob = self.blobs.put(answer)
             coverage = self.coverage.summary(sid)
-            self.event_log.append(
-                sid,
-                "harness",
-                EventType.ANSWER_EMITTED,
-                {
-                    "answer_blob": answer_blob,
-                    "claim_count": claims,
-                    "unresolved": check.problems,
-                    "verification_ok": vreport.ok,
-                    "coverage": coverage,
-                    "flagged_claims": credence.flagged_claims,
-                    "unused_documents": [d["url"] for d in omissions.unused_documents],
-                    "partial": partial,
-                },
+            emitted: dict = {
+                "answer_blob": answer_blob,
+                "claim_count": claims,
+                "unresolved": check.problems,
+                "verification_ok": vreport.ok,
+                "coverage": coverage,
+                "flagged_claims": credence.flagged_claims,
+                "unused_documents": [d["url"] for d in omissions.unused_documents],
+                "partial": partial,
+            }
+            # Read here, after gap-fill and coverage retries have had their
+            # chance. Kept apart from `partial`, which means research was cut
+            # short and also switches those recovery rounds off.
+            unanswered: list[str] = []
+            if self.run_status >= 1:
+                unanswered = [
+                    row["sq_id"] for row in unanswered_subquestions(self.coverage.all(sid))
+                ]
+                emitted["unanswered"] = unanswered
+            self.event_log.append(sid, "harness", EventType.ANSWER_EMITTED, emitted)
+            status = (
+                "done" if (not partial and check.ok and vreport.ok and not unanswered) else "partial"
             )
-            status = "done" if (not partial and check.ok and vreport.ok) else "partial"
             sm.transition(AgentState.DONE, status)
             self._finish(sid, status, answer_blob)
             return RunResult(
