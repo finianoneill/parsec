@@ -142,7 +142,7 @@ def effort_limits(effort: str, budgets: Budgets) -> EffortLimits:
 #   0.1.0  everything in LEGACY_BEHAVIOUR
 #   0.2.0  sentence_check 1, claim_credence 2, derivations 2, recency 2
 # In development for 0.2.1 (recorded as "<n>-dev" until it ships):
-#   claim_credence 3, run_status 1
+#   claim_credence 3, run_status 1, subagent_submit 1
 # The prompt and schema bytes of both are pinned in
 # tests/unit/test_prompt_golden.py, and recordings made by each are replayed
 # on every run (tests/fixtures/recordings/).
@@ -154,6 +154,7 @@ LEGACY_BEHAVIOUR: dict[str, BehaviourVersion] = {
     "derivations": 1,      # 1: transform_note exempts a premise's numbers
     "recency": 1,          # 1: decay keyed on fetch time and newest source
     "run_status": 0,       # 0: `done` ignores how the subquestions ended
+    "subagent_submit": 0,  # 0: nothing keeps a turn back for submit_report
 }
 # What a session started today records. Each correctness change bumps its own
 # entry here, together with the code that reads it.
@@ -170,6 +171,10 @@ CURRENT_BEHAVIOUR: dict[str, BehaviourVersion] = {
     # 1: a run is `done` only if every planned subquestion ended answered
     # (loop.status); before, a run with nothing answered could report done.
     "run_status": "1-dev",
+    # 1: a subagent's last turn is reserved for submit_report (pinned
+    # tool_choice, a warning the turn before), a forced report keeps what is
+    # valid in it, and a partial coverage row records why (loop.turns).
+    "subagent_submit": "1-dev",
     # 2: premises are verbatim (no transform_note); a derived figure is a
     # `computes` finding the harness recomputes; a finding's numbers must
     # come from its premises.
@@ -265,6 +270,7 @@ class RunConfig(BaseModel):
     derivations: BehaviourVersion = LEGACY_BEHAVIOUR["derivations"]
     recency: BehaviourVersion = LEGACY_BEHAVIOUR["recency"]
     run_status: BehaviourVersion = LEGACY_BEHAVIOUR["run_status"]
+    subagent_submit: BehaviourVersion = LEGACY_BEHAVIOUR["subagent_submit"]
     # The session's reference time for "now", fixed at creation so nothing
     # downstream reads a clock (T4). None on recordings that predate it.
     # Recorded but not yet read by any behaviour.

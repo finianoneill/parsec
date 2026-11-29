@@ -215,6 +215,16 @@ _SUBAGENT_DATING_RULE = (
 )
 
 
+# subagent_submit >= 1: the last turn is reserved for the report (loop.turns).
+_SUBAGENT_SUBMIT_RULE = (
+    "\n- Your last turn is reserved for submit_report. The harness warns you when 2 turns are "
+    "left; on the final turn submit_report is the only tool you can call. A report can only "
+    "cite premise IDs that record_premises has already returned, so record first and report "
+    "on a later turn. If you run out of turns, submit what you have with status \"partial\" "
+    "and what is still missing in dead_ends."
+)
+
+
 def decomposer_system(config: RunConfig) -> str:
     if behaviour_level(config.recency) >= 2:
         return DECOMPOSER_SYSTEM_TARGET_TIMES
@@ -227,6 +237,8 @@ def subagent_system(config: RunConfig) -> str:
         text = SUBAGENT_SYSTEM_DERIVATIONS
     if behaviour_level(config.recency) >= 2:
         text += _SUBAGENT_DATING_RULE
+    if behaviour_level(config.subagent_submit) >= 1:
+        text += _SUBAGENT_SUBMIT_RULE
     return text
 
 
@@ -348,8 +360,10 @@ def build_decomposer_request(
 
 
 def build_subagent_request(
-    config: RunConfig, tools: list[dict], messages: list[dict]
+    config: RunConfig, tools: list[dict], messages: list[dict], tool_choice: dict | None = None
 ) -> ModelRequest:
+    """tool_choice pins submit_report on the reserved final turn
+    (subagent_submit >= 1); None leaves the request as it always was."""
     tools, messages = apply_cache_strategy(
         config, [*tools, submit_report_schema(config)], messages
     )
@@ -359,6 +373,7 @@ def build_subagent_request(
         system=_system_block(subagent_system(config)),
         tools=tools,
         messages=messages,
+        tool_choice=tool_choice,
     )
 
 

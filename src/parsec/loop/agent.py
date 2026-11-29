@@ -52,7 +52,7 @@ from parsec.errors import (
     ReplayDivergence,
 )
 from parsec.gateway.gateway import WALL_CLOCK_KIND, ModelGateway
-from parsec.loop import compaction, prompts
+from parsec.loop import compaction, prompts, turns
 from parsec.loop.citations import (
     CitationCheck,
     check_citations,
@@ -151,6 +151,11 @@ class SubagentOutcome:
     end_reason: str
     turns: int
     counted_global_turns: bool  # sequential mode already advanced self.turns
+    # subagent_submit >= 1: the report came from the reserved final turn, and
+    # what the harness had to drop from it to keep the rest.
+    forced: bool = False
+    dropped: list[str] = field(default_factory=list)
+    turn_cap: int = 0
 
 
 @dataclass(frozen=True)
@@ -291,6 +296,8 @@ class OrchestratorLoop:
         # WS2: subquestions carry a target time and premises are dated.
         self.dated = behaviour_level(config.recency) >= 2
         self._brief_model = BriefSubmissionV2 if self.dated else BriefSubmission
+        # G10: a subagent's last turn is reserved for submit_report.
+        self.submit_reserved = behaviour_level(config.subagent_submit) >= 1
         # G11: `done` also requires every planned subquestion answered.
         self.run_status = behaviour_level(config.run_status)
         # Optional progress hook for the live CLI view; called with snapshots.
@@ -968,6 +975,8 @@ class OrchestratorLoop:
         subagent_turns = 0
         submission: Submission | None = None
         end_reason = ""
+        forced = False            # the accepted report came from the reserved turn
+        dropped: list[str] = []   # what was cut from it to keep the rest
         # Token anchor for the compaction estimate: the total usage the model
         # reported for the previous turn (None after compaction rewrites the
         # transcript — the model has not seen the new one yet).
@@ -985,8 +994,12 @@ class OrchestratorLoop:
                     # interleaving-dependent; parallel mode drains steering
                     # only at orchestrator-stream boundaries.
                     messages = self._drain_steering(messages)
-                if subagent_turns == turn_cap - 1 and (
-                    not messages or messages[-1].get("content") != prompts.FINAL_TURN_NUDGE
+                left = turns.turns_left(turn_cap, subagent_turns)
+                reserved = self.submit_reserved and turns.is_reserved(left)
+                if (
+                    not self.submit_reserved
+                    and subagent_turns == turn_cap - 1
+                    and (not messages or messages[-1].get("content") != prompts.FINAL_TURN_NUDGE)
                 ):
                     # Deterministic (pure function of the turn count and
                     # transcript), so replay re-injects identically in both
@@ -998,9 +1011,18 @@ class OrchestratorLoop:
                 )
                 if compacted:
                     last_usage = None
+                nudge = turns.nudge_for(left) if self.submit_reserved else None
+                if nudge and (not messages or messages[-1].get("content") != nudge):
+                    # After compaction, so a rebuilt transcript still ends
+                    # with it. A pure function of the turn count, like the
+                    # legacy nudge: replay re-injects it identically.
+                    messages.append({"role": "user", "content": nudge})
                 try:
                     resp = await self.gateway.complete(
-                        prompts.build_subagent_request(cfg, tool_schemas, list(messages))
+                        prompts.build_subagent_request(
+                            cfg, tool_schemas, list(messages),
+                            tool_choice=turns.FORCE_SUBMIT if reserved else None,
+                        )
                     )
                 except ModelCallFailed as exc:
                     if exc.error_kind == ModelErrorKind.CONTEXT_OVERFLOW and overflow_rungs < 3:
@@ -1028,6 +1050,19 @@ class OrchestratorLoop:
                 subagent_turns += 1
                 self._notify_progress()
 
+                if reserved:
+                    # The one call that had to be the report. Whatever came
+                    # back, this subagent is finished: keep what is valid.
+                    submission, dropped, failure = self._forced_submission(resp, recorded_premises)
+                    if submission is None:
+                        end_reason = (
+                            f"subagent turn cap ({turn_cap}) reached; "
+                            f"forced submit_report invalid: {failure}"
+                        )
+                    else:
+                        forced = True
+                        await self._run_tools(resp, recorded_premises, skip_submit=True)
+                    break
                 if resp.stop_reason == "tool_use":
                     submission, submit_problems = self._extract_submission(resp, recorded_premises)
                     if submission is not None:
@@ -1081,7 +1116,10 @@ class OrchestratorLoop:
                 sq, None, recorded_premises,
                 f"subagent failed: {type(exc).__name__}: {exc}", subagent_turns, sequential,
             )
-        return SubagentOutcome(sq, submission, recorded_premises, end_reason, subagent_turns, sequential)
+        return SubagentOutcome(
+            sq, submission, recorded_premises, end_reason, subagent_turns, sequential,
+            forced=forced, dropped=dropped, turn_cap=turn_cap,
+        )
 
     def _subagent_gate(
         self, stream: str, allowance: WaveAllowance | None, subagent_turns: int, turn_cap: int
@@ -1275,6 +1313,32 @@ class OrchestratorLoop:
             return submission, []
         return None, []
 
+    def _forced_submission(
+        self, resp: ModelResponse, recorded_premises: list[str]
+    ) -> tuple[Submission | None, list[str], str]:
+        """The report from the reserved final turn: (submission, notes on
+        what was dropped from it, why there is none). A report that fits the
+        schema is always kept, less whatever in it breaks a rule; one that
+        does not fit, or no report at all, leaves the subquestion to the
+        no-submission path with the reason."""
+        block = next((b for b in resp.tool_uses if b.get("name") == turns.SUBMIT_REPORT), None)
+        if block is None:
+            if resp.stop_reason == "max_tokens":
+                return None, [], "the response was cut off by the length limit"
+            return None, [], "the response did not call submit_report"
+        try:
+            submission = submission_model(self.config).model_validate(block.get("input", {}))
+        except ValidationError as exc:
+            return None, [], "; ".join(format_validation_errors(exc))
+
+        def finding_problems(finding: FindingDraft | FindingDraftV2) -> list[str]:
+            if self.derivations < 2:
+                return []
+            return self._check_finding(finding).problems
+
+        kept, dropped = turns.salvage(submission, recorded_premises, finding_problems)
+        return kept, dropped, ""
+
     def _check_finding(self, finding: FindingDraft | FindingDraftV2) -> ComputationCheck:
         recorded = {
             row["node_id"]: json.loads(row["payload_json"])["text"]
@@ -1384,21 +1448,29 @@ class OrchestratorLoop:
             reason = "; ".join(submission.dead_ends) if status == "blocked" else None
             if status == "blocked" and not reason:
                 reason = "subagent reported blocked"
+            if status == "partial" and self.submit_reserved:
+                # A partial row used to carry no reason at all, so the
+                # writer, the coverage retry and the footer had nothing to
+                # say about what was missing.
+                reason = turns.partial_reason(
+                    outcome.forced, outcome.turn_cap, submission.dead_ends,
+                    submission.summary, outcome.dropped,
+                )
             self.coverage.set_status(sid, sq.sq_id, status, reason)
             dead_ends = submission.dead_ends
 
-        self.event_log.append(
-            sid,
-            actor,
-            EventType.SUBAGENT_COMPLETED,
-            {
-                "sq_id": sq.sq_id,
-                "status": status,
-                "premises": recorded_premises,
-                "findings": finding_ids,
-                "dead_ends": dead_ends,
-            },
-        )
+        completed: dict = {
+            "sq_id": sq.sq_id,
+            "status": status,
+            "premises": recorded_premises,
+            "findings": finding_ids,
+            "dead_ends": dead_ends,
+        }
+        if outcome.forced:
+            # The audit trail for a report the harness had to ask for.
+            completed["forced"] = True
+            completed["dropped"] = outcome.dropped
+        self.event_log.append(sid, actor, EventType.SUBAGENT_COMPLETED, completed)
         md = [f"## {sq.sq_id}: {sq.question}", f"**Status:** {status}" + (f" — {reason}" if reason else "")]
         if recorded_premises:
             md.append("Premises: " + ", ".join(f"[{p}]" for p in recorded_premises))
