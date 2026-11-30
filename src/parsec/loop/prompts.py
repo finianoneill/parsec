@@ -18,7 +18,7 @@ import sqlite3
 
 from parsec.config import RunConfig, behaviour_level
 from parsec.models.gateway import ModelRequest
-from parsec.models.report import submission_model
+from parsec.models.report import ComputationSubmission, submission_model
 
 # -- Versioned prompt text ---------------------------------------------------
 #
@@ -223,6 +223,61 @@ _SUBAGENT_SUBMIT_RULE = (
     "on a later turn. If you run out of turns, submit what you have with status \"partial\" "
     "and what is still missing in dead_ends."
 )
+
+
+# compute_step >= 1: one orchestrator call between research and the writer
+# (loop.compute). It sees the question and the recorded premises that state a
+# number — never a raw document — and answers with submit_computations.
+COMPUTE_SYSTEM = """You are the computation phase of a verification harness. Research is finished: you are given the user's question and the premises that were recorded, each with its ID. The writer who comes after you may only state a number that a premise states or that you derive here.
+
+Decide whether answering the question needs a figure that no premise states but that follows from the premises by arithmetic: a unit conversion, a sum, a difference, a ratio, a product, a percent change, a rounding, or several of these in sequence. If it does, call submit_computations with one computation per figure. If it does not, call submit_computations with an empty list. Do not answer the question.
+
+A computation is a chain of steps the harness recomputes exactly:
+- Each step takes operands. An operand is a number a premise states (premise_id plus the value exactly as that premise writes it), the result of an earlier step (step, counting from 0), or a power of ten (scale: "1000" for thousands, "100" for percent) in a ratio or product.
+- Never use a number from your own knowledge. A constant that is not a power of ten must come from a premise; unit factors come from convert (supported: mm cm m km in ft yd mi, mg g kg t oz lb, ml l m3 gal, ms s min h day week).
+- A time written 2:01:09 is three numbers: hours, minutes, seconds. Convert each part and sum them.
+- Step results are carried exactly. Round only where the question asks for a rounding, with a round step.
+- output is the last step's result, to the stated precision. text is one sentence stating it; the only numbers in text are the output and numbers the premises you used state.
+
+If a figure cannot be reached from the premises given, leave it out. A wrong computation comes back once with what the harness computed."""
+
+
+def submit_computations_schema() -> dict:
+    schema = ComputationSubmission.model_json_schema()
+    schema.pop("title", None)
+    schema["additionalProperties"] = False
+    return {
+        "name": "submit_computations",
+        "description": (
+            "Submit the figures the question needs that no premise states, each as a chain "
+            "of steps over numbers the premises state. An empty list if none is needed."
+        ),
+        "input_schema": schema,
+    }
+
+
+SUBMIT_COMPUTATIONS_CHOICE: dict = {"type": "tool", "name": "submit_computations"}
+
+
+def compute_user_prompt(query: str, premises: list[tuple[str, str]]) -> str:
+    """premises: (node id, text), in the writer's order."""
+    lines = [f"Question: {query}", "", "Premises:"]
+    lines += [f"[{node_id}] {text}" for node_id, text in premises]
+    return "\n".join(lines)
+
+
+def build_compute_request(config: RunConfig, messages: list[dict]) -> ModelRequest:
+    """Always pinned to submit_computations: the phase has one thing to say,
+    and "nothing to compute" is an empty list, not prose."""
+    tools, messages = apply_cache_strategy(config, [submit_computations_schema()], messages)
+    return ModelRequest(
+        model=config.model,
+        max_tokens=config.max_tokens_per_call,
+        system=_system_block(COMPUTE_SYSTEM),
+        tools=tools,
+        messages=messages,
+        tool_choice=SUBMIT_COMPUTATIONS_CHOICE,
+    )
 
 
 def decomposer_system(config: RunConfig) -> str:

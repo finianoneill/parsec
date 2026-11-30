@@ -101,7 +101,9 @@ def test_search_within_replays_after_later_fetches(tmp_path, transport, fixtures
     code = cli.main([
         "ask", QUERY, "--session-id", "scope-session", "--adapter", "fake", "--model", "fake-model",
         "--cache-mode", "record", "--data-dir", str(data_dir), "--search-fixtures", str(fixtures_path),
-        "--max-gap-rounds", "0", "--json",
+        # 13, not the default 12: sq-1 needs five turns, and a turn is now
+        # held back for the compute step as well as for the writer
+        "--max-gap-rounds", "0", "--max-turns", "13", "--json",
     ])
     capsys.readouterr()
     assert code == 0
@@ -128,7 +130,7 @@ def test_run_footer_reports_coverage_and_threshold_wording(tmp_path, transport, 
     code = cli.main([
         "ask", QUERY, "--session-id", "footer-session", "--adapter", "fake", "--model", "fake-model",
         "--cache-mode", "record", "--data-dir", str(tmp_path / "data"),
-        "--search-fixtures", str(fixtures_path), "--max-gap-rounds", "0",
+        "--search-fixtures", str(fixtures_path), "--max-gap-rounds", "0", "--max-turns", "13",
     ])
     out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
     assert code == 0

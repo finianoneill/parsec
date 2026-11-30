@@ -186,7 +186,6 @@ def _kipchoge_writer(request: ModelRequest) -> ModelResponse:
     return say("No verified finding carries out that arithmetic. [narrative]")
 
 
-@pytest.mark.xfail(strict=True, reason="G9: fixed by the compute step (compute_step 1)")
 def test_g9_a_figure_is_computed_from_premises_recorded_by_different_subagents(ask):
     """The distance facts and the record time are recorded under different
     subquestions, and no subagent submits a computation. The harness's

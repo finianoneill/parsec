@@ -25,6 +25,7 @@ class AgentState(StrEnum):
     PLANNING = "PLANNING"
     DISPATCHING = "DISPATCHING"
     COLLECTING = "COLLECTING"
+    COMPUTING = "COMPUTING"  # compute_step >= 1: derive figures before the writer
     WRITING = "WRITING"
     VERIFYING = "VERIFYING"
     GAP_FILLING = "GAP_FILLING"
@@ -33,12 +34,21 @@ class AgentState(StrEnum):
 
 
 _ALLOWED: dict[AgentState, set[AgentState]] = {
-    AgentState.PLANNING: {AgentState.DISPATCHING, AgentState.WRITING, AgentState.HALTED},
-    AgentState.DISPATCHING: {AgentState.COLLECTING, AgentState.WRITING, AgentState.HALTED},
-    AgentState.COLLECTING: {AgentState.DISPATCHING, AgentState.WRITING, AgentState.HALTED},
+    AgentState.PLANNING: {
+        AgentState.DISPATCHING, AgentState.COMPUTING, AgentState.WRITING, AgentState.HALTED,
+    },
+    AgentState.DISPATCHING: {
+        AgentState.COLLECTING, AgentState.COMPUTING, AgentState.WRITING, AgentState.HALTED,
+    },
+    AgentState.COLLECTING: {
+        AgentState.DISPATCHING, AgentState.COMPUTING, AgentState.WRITING, AgentState.HALTED,
+    },
+    # Entered only when the compute step makes a call; every path that used
+    # to reach WRITING directly still can.
+    AgentState.COMPUTING: {AgentState.WRITING, AgentState.HALTED},
     AgentState.WRITING: {AgentState.VERIFYING, AgentState.HALTED},
     AgentState.VERIFYING: {AgentState.DONE, AgentState.GAP_FILLING, AgentState.HALTED},
-    AgentState.GAP_FILLING: {AgentState.WRITING, AgentState.HALTED},
+    AgentState.GAP_FILLING: {AgentState.COMPUTING, AgentState.WRITING, AgentState.HALTED},
     AgentState.DONE: set(),
     AgentState.HALTED: set(),
 }

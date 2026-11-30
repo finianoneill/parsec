@@ -181,3 +181,86 @@ def submission_model(
     if behaviour_level(config.derivations) >= 2:
         return SubagentSubmissionV2
     return SubagentSubmission
+
+
+# -- compute_step >= 1 --------------------------------------------------------
+#
+# The harness's compute step (loop.compute): after research, the orchestrator
+# may derive figures from premises recorded under ANY subquestion, as chains
+# of exact steps. New wire models; their descriptions are prompt bytes.
+
+
+class ChainOperand(BaseModel):
+    """One input to a step. Give exactly one of: premise_id with value; step; scale."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    premise_id: str | None = Field(
+        default=None, description="A premise from the list that states this number"
+    )
+    value: str | None = Field(
+        default=None,
+        description="With premise_id: the number exactly as that premise states it, e.g. '356,400'",
+    )
+    step: int | None = Field(
+        default=None, description="The result of an earlier step, by its position (first is 0)"
+    )
+    scale: str | None = Field(
+        default=None,
+        description=(
+            "A power of ten, for ratio and product only: '1000' for thousands, '100' for "
+            "percent. No other constant is allowed"
+        ),
+    )
+
+
+class ChainStep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    op: Literal["convert", "sum", "diff", "ratio", "percent_change", "round", "product"] = Field(
+        description=(
+            "convert: one operand between unit_from and unit_to. sum: two or more. diff: first "
+            "minus second. ratio: first divided by second. percent_change: from the first to "
+            "the second. round: one operand to `precision`. product: two or more multiplied."
+        )
+    )
+    operands: list[ChainOperand] = Field(min_length=1)
+    unit_from: str | None = Field(default=None, description="convert only, e.g. 'min'")
+    unit_to: str | None = Field(default=None, description="convert only, e.g. 'h'")
+    precision: str | None = Field(
+        default=None, description="round only: the power of ten to round to, e.g. '1000' or '0.1'"
+    )
+
+
+class Chain(BaseModel):
+    """Steps the harness recomputes in order with exact decimal arithmetic."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    op: Literal["chain"] = "chain"
+    steps: list[ChainStep] = Field(min_length=1, max_length=12)
+    precision: str = Field(
+        default="1", description="A power of ten the output is stated to: '1', '0.1', '0.01'"
+    )
+    output: str = Field(description="The last step's result as your text states it, e.g. '17'")
+
+
+class ComputationDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(
+        min_length=1,
+        description=(
+            "One sentence stating the result. Its only numbers are the output and numbers the "
+            "premises you used state"
+        ),
+    )
+    operation: Chain
+
+
+class ComputationSubmission(BaseModel):
+    """The figures the question needs that no premise states, each as a chain."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    computations: list[ComputationDraft] = Field(default_factory=list, max_length=8)

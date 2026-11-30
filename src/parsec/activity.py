@@ -202,6 +202,8 @@ class ActivityView:
         match self._phase:
             case "PLANNING":
                 return "decomposer thinking…"
+            case "COMPUTING":
+                return "computing derived figures…"
             case "WRITING":
                 return "writer thinking…"
             case "VERIFYING":

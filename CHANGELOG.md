@@ -4,6 +4,22 @@
 
 ### Fixed
 
+- **Nothing could compute a figure once research ended.** A derived figure
+  entered the graph only through a subagent's report, and a subagent may only
+  compute from premises it recorded itself. A question whose inputs were found
+  under different subquestions had no one who could combine them, and the
+  writer — who may state no number the evidence does not carry — could only
+  say the arithmetic had not been done. Before each writer pass the
+  orchestrator now makes one call that sees the question and the recorded
+  premises that state a number, and may answer with computations. Each is a
+  chain of exact steps over numbers premises state, earlier steps' results,
+  and powers of ten; the harness recomputes it, sends a wrong one back once
+  with what it computed, and drops whatever still fails. What holds is a
+  verified `computes` finding the writer can cite. The step is skipped when no
+  premise states a number. (`compute_step` 1)
+
+  One turn of `--max-turns` is now held back for this step as well as for the
+  writer, so research has one turn fewer at the same setting.
 - **A subagent that ran out of turns lost its report.** Every model call
   counts against a subagent's turn cap and nothing kept one back for
   `submit_report`, so a subagent that spent its turns gathering ended "turn cap
@@ -40,6 +56,13 @@
   their words are identical, in order, apart from articles, case and
   punctuation. A genuine paraphrase is kept as a separate premise, which
   under-counts corroboration: the safe direction. (`claim_credence` 3)
+
+### Added
+
+- Computations can multiply (`product`), and can be chained: a step may take
+  an earlier step's result or a power-of-ten scale, with results carried
+  exactly and rounded only by a `round` step. `parsec verify` recomputes a
+  stored chain from the stored premises.
 
 ## 0.2.0 — the correctness release
 

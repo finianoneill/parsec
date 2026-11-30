@@ -51,3 +51,13 @@ def test_effort_never_raises_configured_caps():
         assert limits.max_subquestions <= 1
         assert limits.max_turns_per_subagent <= 2
         assert limits.max_gap_rounds == 0
+
+
+def test_a_reserved_compute_turn_is_one_fewer_turn_for_research():
+    """effort_limits fits the plan to the turns research can spend. With a
+    turn held back for the compute step (reserved_turns=3) a budget that
+    just fitted two subquestions fits one."""
+    b = Budgets(max_turns=8)  # 8 - 2 = 6 turns: two subagents of three
+    assert effort_limits("deep", b).max_subquestions == 2
+    assert effort_limits("deep", b, reserved_turns=2).max_subquestions == 2  # the default
+    assert effort_limits("deep", b, reserved_turns=3).max_subquestions == 1
