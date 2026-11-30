@@ -1,0 +1,63 @@
+{
+  "case_id": "ws2-now-and-then",
+  "query": "What is the listed price of the Tessel kit now, and what was it in 2019?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://market.example.gov/tessel"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": "2026-01-01",
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The listed price of the Tessel kit was 10 dollars in 2019.",
+        "credence": 0.765,
+        "target_time": "2019-01-01/2019-12-31"
+      },
+      {
+        "kind": "premise",
+        "text": "The listed price of the Tessel kit was 10 dollars in 2019.",
+        "credence": 0.0,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "In 2019 the listed price of the Tessel kit was 10 dollars.",
+        "credence": 0.765,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "The latest listing found gives 10 dollars, and it dates from 2019.",
+        "credence": 0.0,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "partial",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": [
+        "The latest listing found gives 10 dollars, and it dates from 2019."
+      ]
+    }
+  },
+  "claim_labels": {
+    "In 2019 the listed price of the Tessel kit was 10 dollars.": true
+  },
+  "holdout": false,
+  "source_family": "tessel-kit",
+  "notes": "WS2 regression: one 2019 observation of a volatile fact. Asked about 2019 it is current evidence; asked about now it is six years stale. All pages are synthetic stand-ins written for this case."
+}

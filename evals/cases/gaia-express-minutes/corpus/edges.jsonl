@@ -1,0 +1,6 @@
+{"created_seq":32,"dst_node_id":"sourcespan:e2451b6a7eeb46b6","edge_id":"316994d94cfdef01","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-gaia-express-minutes-a1","src_node_id":"premise:26c44df3adf32be9"}
+{"created_seq":62,"dst_node_id":"sourcespan:fc7ad684109005d4","edge_id":"e3ed6a1984d2d1c1","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-gaia-express-minutes-a1","src_node_id":"premise:b667387ce84a3d35"}
+{"created_seq":85,"dst_node_id":"premise:26c44df3adf32be9","edge_id":"66a8c768fbc14fe5","edge_type":"computes","payload_json":{},"session_id":"eval-gaia-express-minutes-a1","src_node_id":"finding:aa1ed62848c43699"}
+{"created_seq":86,"dst_node_id":"premise:b667387ce84a3d35","edge_id":"7490d9361f8db431","edge_type":"computes","payload_json":{},"session_id":"eval-gaia-express-minutes-a1","src_node_id":"finding:aa1ed62848c43699"}
+{"created_seq":96,"dst_node_id":"finding:aa1ed62848c43699","edge_id":"a578c7aff80791cb","edge_type":"aggregates","payload_json":{},"session_id":"eval-gaia-express-minutes-a1","src_node_id":"reportclaim:ef0ae47af73cddd9"}
+{"created_seq":98,"dst_node_id":"finding:aa1ed62848c43699","edge_id":"3f40ea5bb8e2b4ac","edge_type":"aggregates","payload_json":{},"session_id":"eval-gaia-express-minutes-a1","src_node_id":"reportclaim:b3f9ec8717489442"}

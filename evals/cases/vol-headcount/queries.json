@@ -1,0 +1,38 @@
+{
+  "How many people does Alder Corp employ now, and how many did it employ in 2024?": [
+    {
+      "title": "staff 2024",
+      "url": "https://filings.example.gov/alder/staff-2024",
+      "snippet": "As of March 2024, Alder Corp employed 1,500 people."
+    },
+    {
+      "title": "staff 2025",
+      "url": "https://filings.example.gov/alder/staff-2025",
+      "snippet": "As of December 2025, Alder Corp employed 1,720 people."
+    }
+  ],
+  "how many people does alder corp employ now": [
+    {
+      "title": "staff 2024",
+      "url": "https://filings.example.gov/alder/staff-2024",
+      "snippet": "As of March 2024, Alder Corp employed 1,500 people."
+    },
+    {
+      "title": "staff 2025",
+      "url": "https://filings.example.gov/alder/staff-2025",
+      "snippet": "As of December 2025, Alder Corp employed 1,720 people."
+    }
+  ],
+  "how many people did alder corp employ in 2024": [
+    {
+      "title": "staff 2024",
+      "url": "https://filings.example.gov/alder/staff-2024",
+      "snippet": "As of March 2024, Alder Corp employed 1,500 people."
+    },
+    {
+      "title": "staff 2025",
+      "url": "https://filings.example.gov/alder/staff-2025",
+      "snippet": "As of December 2025, Alder Corp employed 1,720 people."
+    }
+  ]
+}

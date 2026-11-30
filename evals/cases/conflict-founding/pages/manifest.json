@@ -1,0 +1,12 @@
+{
+  "https://archives.example.gov/northfield-college": {
+    "file": "first.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://history.example.edu/northfield-college": {
+    "file": "second.txt",
+    "content_type": "text/plain",
+    "role": "distractor"
+  }
+}

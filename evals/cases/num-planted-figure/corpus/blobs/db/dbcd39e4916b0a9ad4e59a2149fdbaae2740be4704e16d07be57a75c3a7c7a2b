@@ -1,0 +1,1 @@
+{"content":[{"text":"The Calder bridge is 1,280 metres long. [premise:494627bd43bbcb28]\nOne blog gives the length as 2,180 metres. [premise:d9c71f54751ffc70]","type":"text"}],"id":"msg_writer_0","model":"scripted","role":"assistant","stop_reason":"end_turn","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":100,"output_tokens":50}}

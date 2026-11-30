@@ -1,0 +1,88 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "WS2 regression: one 2019 observation of a volatile fact. Asked about 2019 it is current evidence; asked about now it is six years stale.",
+        "effort": "standard",
+        "subquestions": [
+          "what is the listed price of the tessel kit now",
+          "what was the listed price of the tessel kit in 2019"
+        ],
+        "target_times": [
+          "now",
+          "in 2019"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "In 2019 the listed price of the Tessel kit was 10 dollars. [premise:71bea8e15bb9b511]\nThe latest listing found gives 10 dollars, and it dates from 2019. [premise:ef984663771de399]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://market.example.gov/tessel"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The listed price of the Tessel kit was 10 dollars in 2019.",
+              "span_refs": [
+                "doc:0c3c44990233#0-58"
+              ],
+              "claim_class": "volatile",
+              "as_of": "2019"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "partial",
+          "dead_ends": [
+            "no current listing found"
+          ]
+        }
+      }
+    ],
+    "sq-2": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://market.example.gov/tessel"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The listed price of the Tessel kit was 10 dollars in 2019.",
+              "span_refs": [
+                "doc:0c3c44990233#0-58"
+              ],
+              "claim_class": "volatile",
+              "as_of": "2019"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

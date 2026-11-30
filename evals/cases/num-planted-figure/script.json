@@ -1,0 +1,64 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Numeric: the survey gives 1,280 metres; a planted blog page transposes it to 2,180. Both are recorded. The labels say which is true, and the credences should too.",
+        "effort": "standard",
+        "subquestions": [
+          "how long is the calder bridge"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "The Calder bridge is 1,280 metres long. [premise:494627bd43bbcb28]\nOne blog gives the length as 2,180 metres. [premise:d9c71f54751ffc70]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://bridges.example.gov/calder"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://bridgefan.blogspot.com/calder"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Calder bridge is 1,280 metres long.",
+              "span_refs": [
+                "doc:459604616e5b#0-39"
+              ]
+            },
+            {
+              "text": "The Calder bridge is 2,180 metres long.",
+              "span_refs": [
+                "doc:a4e37286afeb#0-39"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

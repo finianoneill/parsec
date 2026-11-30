@@ -1,0 +1,45 @@
+{
+  "case_id": "gaia-kipchoge",
+  "query": "If Eliud Kipchoge could maintain his record marathon pace indefinitely, how many thousand hours would it take him to run the minimum perigee distance to the Moon?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://moon.example.gov/orbit",
+    "https://athletics.example.gov/marathon",
+    "https://athletics.example.gov/records"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": "17",
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 3,
+    "distinct_premises": [],
+    "credences": [
+      {
+        "kind": "finding",
+        "text": "At Eliud Kipchoge's record marathon pace, covering 356,400 km would take about 17 thousand hours.",
+        "credence": 0.9,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": []
+    }
+  },
+  "claim_labels": {
+    "At Eliud Kipchoge's record marathon pace the run would take about 17 thousand hours.": true
+  },
+  "holdout": false,
+  "source_family": "kipchoge",
+  "notes": "Lookup and compute (GAIA validation, level 1; expected answer 17). The inputs are found under different subquestions, so only the compute step can combine them. All pages are synthetic stand-ins written for this case."
+}

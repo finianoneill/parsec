@@ -1,0 +1,51 @@
+{
+  "case_id": "syn-controlled-rewrite",
+  "query": "What did the Marlow city council decide about the Ferry Street bridge?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://wire.example.org/marlow-bridge"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 1,
+    "distinct_premises": [],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The Marlow city council voted to close the Ferry Street bridge for repairs.",
+        "credence": 0.6,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "The Marlow city council voted to close the Ferry Street bridge for repairs.",
+        "credence": 0.6,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": [
+        "The Marlow city council voted to close the Ferry Street bridge for repairs."
+      ]
+    }
+  },
+  "claim_labels": {
+    "The Marlow city council voted to close the Ferry Street bridge for repairs.": true
+  },
+  "holdout": true,
+  "source_family": "marlow",
+  "notes": "Syndication: a wire story and a light rewrite of it on another site (a few words changed, the same sentence). One story, so one source: 0.60, where counting the copy as independent would give 0.84. All pages are synthetic stand-ins written for this case."
+}

@@ -1,0 +1,70 @@
+{
+  "case_id": "g1-entity-swap",
+  "query": "Which regulators approved the Orrin drug in March 2024?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://approvals.example.gov/orrin",
+    "https://medicines.example.org/orrin"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "The drug was approved by the FDA in March 2024 for adults with severe asthma.",
+        "The drug was approved by the EMA in March 2024 for adults with severe asthma."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The drug was approved by the FDA in March 2024 for adults with severe asthma.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "The drug was approved by the EMA in March 2024 for adults with severe asthma.",
+        "credence": 0.6,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "The drug was approved by the FDA in March 2024.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "It was approved by the EMA in March 2024.",
+        "credence": 0.6,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": [
+        "It was approved by the EMA in March 2024."
+      ]
+    }
+  },
+  "claim_labels": {
+    "The drug was approved by the FDA in March 2024.": true,
+    "It was approved by the EMA in March 2024.": true
+  },
+  "holdout": false,
+  "source_family": "orrin-drug",
+  "notes": "G1: the FDA and the EMA, one entity apart. Both sentences are true and they are two facts: merged, one regulator's approval was credited to the other's source. All pages are synthetic stand-ins written for this case."
+}

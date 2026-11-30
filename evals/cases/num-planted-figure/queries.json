@@ -1,0 +1,26 @@
+{
+  "How long is the Calder bridge?": [
+    {
+      "title": "survey",
+      "url": "https://bridges.example.gov/calder",
+      "snippet": "The Calder bridge is 1,280 metres long."
+    },
+    {
+      "title": "blog",
+      "url": "https://bridgefan.blogspot.com/calder",
+      "snippet": "The Calder bridge is 2,180 metres long."
+    }
+  ],
+  "how long is the calder bridge": [
+    {
+      "title": "survey",
+      "url": "https://bridges.example.gov/calder",
+      "snippet": "The Calder bridge is 1,280 metres long."
+    },
+    {
+      "title": "blog",
+      "url": "https://bridgefan.blogspot.com/calder",
+      "snippet": "The Calder bridge is 2,180 metres long."
+    }
+  ]
+}

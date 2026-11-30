@@ -1,0 +1,26 @@
+{
+  "Which regulators approved the Orrin drug in March 2024?": [
+    {
+      "title": "fda",
+      "url": "https://approvals.example.gov/orrin",
+      "snippet": "The drug was approved by the FDA in March 2024 for adults with severe asthma."
+    },
+    {
+      "title": "ema",
+      "url": "https://medicines.example.org/orrin",
+      "snippet": "The drug was approved by the EMA in March 2024 for adults with severe asthma."
+    }
+  ],
+  "which regulators approved the orrin drug in march 2024": [
+    {
+      "title": "fda",
+      "url": "https://approvals.example.gov/orrin",
+      "snippet": "The drug was approved by the FDA in March 2024 for adults with severe asthma."
+    },
+    {
+      "title": "ema",
+      "url": "https://medicines.example.org/orrin",
+      "snippet": "The drug was approved by the EMA in March 2024 for adults with severe asthma."
+    }
+  ]
+}

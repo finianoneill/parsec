@@ -1,0 +1,12 @@
+{
+  "https://towers.example.gov/alder": {
+    "file": "alder.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://towers.example.gov/birch": {
+    "file": "birch.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

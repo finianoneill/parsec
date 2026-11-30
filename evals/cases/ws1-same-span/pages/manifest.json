@@ -1,0 +1,7 @@
+{
+  "https://towers.example.org/orrin": {
+    "file": "tower.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

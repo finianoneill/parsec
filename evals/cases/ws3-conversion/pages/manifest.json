@@ -1,0 +1,7 @@
+{
+  "https://geo.example.gov/olympus": {
+    "file": "olympus.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

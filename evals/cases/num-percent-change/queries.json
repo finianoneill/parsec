@@ -1,0 +1,26 @@
+{
+  "By what percentage did the Marlow library's collection grow between 2010 and 2020?": [
+    {
+      "title": "report 2010",
+      "url": "https://library.example.gov/marlow/2010",
+      "snippet": "The Marlow library held 40,000 volumes in 2010."
+    },
+    {
+      "title": "report 2020",
+      "url": "https://friends-of-marlow.example.org/2020",
+      "snippet": "The Marlow library held 50,000 volumes in 2020."
+    }
+  ],
+  "how many volumes did the marlow library hold in 2010 and in 2020": [
+    {
+      "title": "report 2010",
+      "url": "https://library.example.gov/marlow/2010",
+      "snippet": "The Marlow library held 40,000 volumes in 2010."
+    },
+    {
+      "title": "report 2020",
+      "url": "https://friends-of-marlow.example.org/2020",
+      "snippet": "The Marlow library held 50,000 volumes in 2020."
+    }
+  ]
+}

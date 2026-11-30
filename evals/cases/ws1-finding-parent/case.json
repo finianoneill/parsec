@@ -1,0 +1,64 @@
+{
+  "case_id": "ws1-finding-parent",
+  "query": "When did the county's first steel bridge open?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://bridges.example.gov/calder/history",
+    "https://countyhistory.blogspot.com/first-steel-bridge"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The Calder bridge opened to traffic in 1932.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "The Calder bridge was the first steel bridge in the county.",
+        "credence": 0.4,
+        "target_time": null
+      },
+      {
+        "kind": "finding",
+        "text": "The first steel bridge in the county opened to traffic in 1932.",
+        "credence": 0.38,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "The first steel bridge in the county opened to traffic in 1932.",
+        "credence": 0.38,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": [
+        "The first steel bridge in the county opened to traffic in 1932."
+      ]
+    }
+  },
+  "claim_labels": {
+    "The first steel bridge in the county opened to traffic in 1932.": true
+  },
+  "holdout": false,
+  "source_family": "calder-bridge",
+  "notes": "WS1 regression: a finding (0.38, from a 0.9 and a 0.4 premise) cited beside its own strong parent is the same evidence twice. The claim scores 0.38, not 0.938. All pages are synthetic stand-ins written for this case."
+}

@@ -1,0 +1,87 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "WS3 regression: a converted figure cannot ride in on a premise (13.6 miles is in no span). It is a computes finding the harness recomputes from 21.9 km.",
+        "effort": "standard",
+        "subquestions": [
+          "how tall is olympus mons in miles"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "Olympus Mons is about 13.6 miles tall. [finding:50033fce5c268d8b]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://geo.example.gov/olympus"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "Olympus Mons is about 13.6 miles tall.",
+              "span_refs": [
+                "doc:4e7fe417c7e8#0-37"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "Olympus Mons is 21.9 kilometers tall.",
+              "span_refs": [
+                "doc:4e7fe417c7e8#0-37"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered",
+          "findings": [
+            {
+              "text": "Olympus Mons is about 13.6 mi tall.",
+              "premise_ids": [
+                "premise:952ca2a5cc46d020"
+              ],
+              "edge_type": "computes",
+              "operation": {
+                "op": "convert",
+                "operands": [
+                  {
+                    "premise_id": "premise:952ca2a5cc46d020",
+                    "value": "21.9"
+                  }
+                ],
+                "unit_from": "km",
+                "unit_to": "mi",
+                "precision": "0.1",
+                "output": "13.6"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

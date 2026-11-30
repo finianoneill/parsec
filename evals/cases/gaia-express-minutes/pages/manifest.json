@@ -1,0 +1,12 @@
+{
+  "https://rail.example.gov/marlow-line": {
+    "file": "line.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://rail.example.gov/marlow-express": {
+    "file": "express.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

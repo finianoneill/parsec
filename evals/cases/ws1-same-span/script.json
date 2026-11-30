@@ -1,0 +1,58 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "WS1 regression: two premises read off one span, cited together, are one source. The claim scores 0.60, not the 0.84 double counting gave.",
+        "effort": "standard",
+        "subquestions": [
+          "how tall and how wide is the orrin tower"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "The Orrin tower is 300 metres tall and 125 metres wide. [premise:f5a9504ad258e5ae] [premise:6a64114132f78f36]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://towers.example.org/orrin"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Orrin tower is 300 metres tall.",
+              "span_refs": [
+                "doc:c1e0bce20510#0-55"
+              ]
+            },
+            {
+              "text": "The Orrin tower is 125 metres wide.",
+              "span_refs": [
+                "doc:c1e0bce20510#0-55"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "How many residents did the 2020 census count in Marlow?": [
+    {
+      "title": "first",
+      "url": "https://census.example.gov/marlow",
+      "snippet": "The 2020 census counted 48,200 residents in Marlow."
+    },
+    {
+      "title": "second",
+      "url": "https://demography.example.edu/marlow",
+      "snippet": "The 2020 census counted 51,900 residents in Marlow."
+    }
+  ],
+  "how many residents did the 2020 census count in marlow": [
+    {
+      "title": "first",
+      "url": "https://census.example.gov/marlow",
+      "snippet": "The 2020 census counted 48,200 residents in Marlow."
+    },
+    {
+      "title": "second",
+      "url": "https://demography.example.edu/marlow",
+      "snippet": "The 2020 census counted 51,900 residents in Marlow."
+    }
+  ]
+}

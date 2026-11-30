@@ -1,0 +1,7 @@
+{
+  "https://athletics.example.gov/marathon-miles": {
+    "file": "distance.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

@@ -1,0 +1,3 @@
+{"created_seq":40,"dst_node_id":"sourcespan:f64696337d5aba3f","edge_id":"91dbd9fa25ac4edc","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-syn-natural-derivative-a1","src_node_id":"premise:1ba1328f8e9cfc97"}
+{"created_seq":42,"dst_node_id":"sourcespan:3a0c0c1021d30ec5","edge_id":"14cdb0eab079164f","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-syn-natural-derivative-a1","src_node_id":"premise:1ba1328f8e9cfc97"}
+{"created_seq":60,"dst_node_id":"premise:1ba1328f8e9cfc97","edge_id":"eae604a09e6f95fc","edge_type":"aggregates","payload_json":{},"session_id":"eval-syn-natural-derivative-a1","src_node_id":"reportclaim:8b31d75492d24353"}

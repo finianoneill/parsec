@@ -1,0 +1,26 @@
+{
+  "Was the Calder treatment effective in patients over 65?": [
+    {
+      "title": "first",
+      "url": "https://trials.example.edu/calder-study",
+      "snippet": "The Calder study found the treatment was effective in patients over 65 years old."
+    },
+    {
+      "title": "second",
+      "url": "https://medicine.example.gov/calder-review",
+      "snippet": "The Calder study found the treatment was ineffective in patients over 65 years old."
+    }
+  ],
+  "was the calder treatment effective in patients over 65": [
+    {
+      "title": "first",
+      "url": "https://trials.example.edu/calder-study",
+      "snippet": "The Calder study found the treatment was effective in patients over 65 years old."
+    },
+    {
+      "title": "second",
+      "url": "https://medicine.example.gov/calder-review",
+      "snippet": "The Calder study found the treatment was ineffective in patients over 65 years old."
+    }
+  ]
+}

@@ -34,7 +34,10 @@ def _cases(axis: str, value: float, n: int = 3) -> dict[str, dict]:
 
 def test_built_in_metrics_declare_their_direction():
     entries = manifest(default_metrics(None, "judge-model"))
-    assert entries and all(entry["direction"] == "higher" for entry in entries)
+    directions = {entry["name"]: entry["direction"] for entry in entries}
+    # an error score is the one built-in where less is better
+    assert directions.pop("credence_error") == "lower"
+    assert directions and set(directions.values()) == {"higher"}
 
 
 def test_lower_is_better_improvement_reads_as_improved():

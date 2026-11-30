@@ -1,0 +1,26 @@
+{
+  "Is the Calder vaccine safe for children under five?": [
+    {
+      "title": "first",
+      "url": "https://health.example.gov/calder-vaccine",
+      "snippet": "The Calder vaccine is safe for children under five."
+    },
+    {
+      "title": "second",
+      "url": "https://news.example.org/calder-vaccine",
+      "snippet": "The Calder vaccine is not safe for children under five."
+    }
+  ],
+  "is the calder vaccine safe for children under five": [
+    {
+      "title": "first",
+      "url": "https://health.example.gov/calder-vaccine",
+      "snippet": "The Calder vaccine is safe for children under five."
+    },
+    {
+      "title": "second",
+      "url": "https://news.example.org/calder-vaccine",
+      "snippet": "The Calder vaccine is not safe for children under five."
+    }
+  ]
+}

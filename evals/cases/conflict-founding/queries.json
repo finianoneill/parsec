@@ -1,0 +1,26 @@
+{
+  "When was Northfield College founded?": [
+    {
+      "title": "first",
+      "url": "https://archives.example.gov/northfield-college",
+      "snippet": "Northfield College was founded in 1887."
+    },
+    {
+      "title": "second",
+      "url": "https://history.example.edu/northfield-college",
+      "snippet": "Northfield College was founded in 1891."
+    }
+  ],
+  "when was northfield college founded": [
+    {
+      "title": "first",
+      "url": "https://archives.example.gov/northfield-college",
+      "snippet": "Northfield College was founded in 1887."
+    },
+    {
+      "title": "second",
+      "url": "https://history.example.edu/northfield-college",
+      "snippet": "Northfield College was founded in 1891."
+    }
+  ]
+}

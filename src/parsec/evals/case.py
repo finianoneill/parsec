@@ -6,6 +6,10 @@ A case is a self-contained directory:
       case.json      — case_id, query, must_find list, optional budgets,
                        optional expected_answer (a short-answer case)
       queries.json   — search fixtures for the stubbed search provider
+      pages/         — harness tier only: the raw pages of the case's fake
+                       web, and manifest.json mapping each URL to its file
+      script.json    — harness tier only: what the scripted model says, per
+                       phase (parsec.evals.scripted)
       data/
         parsec.db    — recorded corpus: documents, cache index, spans
         blobs/       — content-addressed raw bytes + extracted text
@@ -37,6 +41,15 @@ CASE_FILE = "case.json"
 FIXTURES_FILE = "queries.json"
 DATA_DIR = "data"
 CORPUS_DIR = "corpus"
+PAGES_DIR = "pages"
+PAGES_MANIFEST = "manifest.json"
+SCRIPT_FILE = "script.json"
+
+# How a case can be run (see parsec.evals.harness):
+#   harness  keyless and deterministic: a scripted model over the case's own
+#            pages (A1), and re-scoring of its recorded graph (A2)
+#   live     a real model over the frozen corpus (tier B)
+Tier = Literal["harness", "live"]
 
 
 class Nugget(BaseModel):
@@ -52,6 +65,50 @@ class Nugget(BaseModel):
     weight: Literal["vital", "okay"] = "vital"
     patterns: list[str] = Field(min_length=1)
     contradiction_patterns: list[str] = Field(default_factory=list)
+
+
+class ExpectedCredence(BaseModel):
+    """The credence one node must score, exactly. The node is named by its
+    text: ids are content-derived, so the text is the stable handle."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["premise", "finding", "claim"]
+    text: str = Field(min_length=1)
+    credence: float = Field(ge=0.0, le=1.0)
+    # premise only: the time frame it is evidence for, as stored ("2019-01-01/
+    # 2019-12-31"); None is "now". The same sentence recorded under two
+    # subquestions with different time frames is two premises.
+    target_time: str | None = None
+
+
+class ExpectedVerdicts(BaseModel):
+    """What the harness must conclude about the run. Each field that is set
+    is one check, and a list is compared as a whole set: a verdict that
+    appears unasked-for is as wrong as one that is missing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: str | None = None             # the run's status (ingestion tier only)
+    violations: list[str] | None = None   # `parsec verify` check names that fire
+    unverified: list[str] | None = None   # report sentences marked [unverified]
+    conflicted: list[str] | None = None   # premise texts in a declared conflict
+    flagged: list[str] | None = None      # claim texts below the stakes threshold
+
+
+class Expectations(BaseModel):
+    """A case's exact gold for the mechanical harness metrics."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # premise_separation: how many premises intake must end up with, and
+    # pairs of premise texts that must be two premises, never one.
+    premises: int | None = Field(default=None, ge=0)
+    distinct_premises: list[tuple[str, str]] = Field(default_factory=list)
+    # credence_error
+    credences: list[ExpectedCredence] = Field(default_factory=list)
+    # verdict_match
+    verdicts: ExpectedVerdicts = Field(default_factory=ExpectedVerdicts)
 
 
 class EvalCase(BaseModel):
@@ -79,6 +136,19 @@ class EvalCase(BaseModel):
     # The gold short answer. A case that has one runs with answer_format
     # "short" and is scored by `exact_match` (GAIA's rules, evals.exact_match).
     expected_answer: str | None = None
+    # Which tiers the case can run in. A case made from a recorded session
+    # (`eval make-case`) has a corpus and nothing to script a model with.
+    tiers: list[Tier] = Field(default=["live"], min_length=1)
+    # Exact gold for premise_separation, credence_error and verdict_match.
+    expect: Expectations | None = None
+    # Truth labels for report claims, by claim text: true or false, set
+    # independently of the nugget patterns (a substring can match a negated
+    # sentence). The label source for held-out calibration.
+    claim_labels: dict[str, bool] = Field(default_factory=dict)
+    # Calibration hygiene: a held-out case, and every case sharing its
+    # source_family, is never used to fit a threshold or a penalty.
+    holdout: bool = False
+    source_family: str = ""
     notes: str = ""
 
 

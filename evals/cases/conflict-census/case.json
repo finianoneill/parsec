@@ -1,0 +1,75 @@
+{
+  "case_id": "conflict-census",
+  "query": "How many residents did the 2020 census count in Marlow?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://census.example.gov/marlow"
+  ],
+  "distractor_docs": [
+    "https://demography.example.edu/marlow"
+  ],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "The 2020 census counted 48,200 residents in Marlow.",
+        "The 2020 census counted 51,900 residents in Marlow."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The 2020 census counted 48,200 residents in Marlow.",
+        "credence": 0.473684,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "One source says: the 2020 census counted 48,200 residents in Marlow.",
+        "credence": 0.473684,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "The 2020 census counted 51,900 residents in Marlow.",
+        "credence": 0.473684,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "Another says: the 2020 census counted 51,900 residents in Marlow.",
+        "credence": 0.473684,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [
+        "The 2020 census counted 48,200 residents in Marlow.",
+        "The 2020 census counted 51,900 residents in Marlow."
+      ],
+      "flagged": [
+        "Another says: the 2020 census counted 51,900 residents in Marlow.",
+        "One source says: the 2020 census counted 48,200 residents in Marlow."
+      ]
+    }
+  },
+  "claim_labels": {
+    "One source says: the 2020 census counted 48,200 residents in Marlow.": true,
+    "Another says: the 2020 census counted 51,900 residents in Marlow.": false
+  },
+  "holdout": true,
+  "source_family": "marlow",
+  "notes": "Conflict between two strong sources over a figure. Neither is believed as it would be alone: 0.47 each, where either alone is 0.90. All pages are synthetic stand-ins written for this case."
+}

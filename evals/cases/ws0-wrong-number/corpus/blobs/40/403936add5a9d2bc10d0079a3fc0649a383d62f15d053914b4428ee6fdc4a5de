@@ -1,0 +1,10 @@
+One parsec equals 32.6 light-years. [premise:bd01ec64a56712b3] [unverified]
+--- end of answer ---
+Harness appendix — machine-generated metadata about the answer above; not part of the answer.
+
+Confidence (computed by the harness):
+- 1 claim: 1 moderate (single source)
+
+Unverified sentences (marked [unverified] above; the citation check failed and repair did not fix it):
+- "One parsec equals 32.6 light-years."
+  - sentence 'One parsec equals 32.6 light-years.': number '32.6' does not appear in the cited evidence (premise:bd01ec64a56712b3)

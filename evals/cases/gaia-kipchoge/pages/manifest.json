@@ -1,0 +1,17 @@
+{
+  "https://moon.example.gov/orbit": {
+    "file": "moon.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://athletics.example.gov/marathon": {
+    "file": "marathon.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://athletics.example.gov/records": {
+    "file": "records.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "case_id": "g1-antonym",
+  "query": "Did revenue at Alder Corp rise or fall in fiscal 2025?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://filings.example.gov/alder/2025"
+  ],
+  "distractor_docs": [
+    "https://news.example.org/alder"
+  ],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "Revenue at Alder Corp rose 12 percent in fiscal 2025 compared with 2024.",
+        "Revenue at Alder Corp fell 12 percent in fiscal 2025 compared with 2024."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "Revenue at Alder Corp rose 12 percent in fiscal 2025 compared with 2024.",
+        "credence": 0.782609,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "One source says: revenue at Alder Corp rose 12 percent in fiscal 2025 compared with 2024.",
+        "credence": 0.782609,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "Revenue at Alder Corp fell 12 percent in fiscal 2025 compared with 2024.",
+        "credence": 0.130435,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "Another says: revenue at Alder Corp fell 12 percent in fiscal 2025 compared with 2024.",
+        "credence": 0.130435,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [
+        "Revenue at Alder Corp fell 12 percent in fiscal 2025 compared with 2024.",
+        "Revenue at Alder Corp rose 12 percent in fiscal 2025 compared with 2024."
+      ],
+      "flagged": [
+        "Another says: revenue at Alder Corp fell 12 percent in fiscal 2025 compared with 2024."
+      ]
+    }
+  },
+  "claim_labels": {
+    "One source says: revenue at Alder Corp rose 12 percent in fiscal 2025 compared with 2024.": true,
+    "Another says: revenue at Alder Corp fell 12 percent in fiscal 2025 compared with 2024.": false
+  },
+  "holdout": false,
+  "source_family": "alder-corp",
+  "notes": "G1: rose against fell, one word apart in a long sentence. All pages are synthetic stand-ins written for this case."
+}

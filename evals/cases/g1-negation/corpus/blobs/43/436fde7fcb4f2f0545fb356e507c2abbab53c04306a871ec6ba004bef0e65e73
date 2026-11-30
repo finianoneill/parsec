@@ -1,0 +1,12 @@
+One source says: the Calder vaccine is safe for children under five. [premise:423bda2e43e06ad7]
+Another says: the Calder vaccine is not safe for children under five. [premise:879f1ea5877d7d7e]
+The two sources contradict each other, so this is not established. [narrative]
+--- end of answer ---
+Harness appendix — machine-generated metadata about the answer above; not part of the answer.
+
+Confidence (computed by the harness):
+- 2 claims: 1 moderate (conflicting sources; single source) · 1 low (conflicting sources; single source)
+- "One source says: the Calder vaccine is safe for children under five." — moderate (conflicting sources; single source) confidence
+- "Another says: the Calder vaccine is not safe for children under five." — low (conflicting sources; single source) confidence
+
+Narrative sentence (uncited by design; no figures or quotations): 1

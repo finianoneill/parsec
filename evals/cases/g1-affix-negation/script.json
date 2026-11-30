@@ -1,0 +1,71 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "G1: effective against ineffective. The negation is a prefix, so even a matcher that knew the word 'not' would miss it.",
+        "effort": "standard",
+        "subquestions": [
+          "was the calder treatment effective in patients over 65"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "One source says: the Calder study found the treatment was effective in patients over 65 years old. [premise:792abb597e022e39]\nAnother says: the Calder study found the treatment was ineffective in patients over 65 years old. [premise:c4260fb6635f0155]\nThe two sources contradict each other, so this is not established. [narrative]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://trials.example.edu/calder-study"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://medicine.example.gov/calder-review"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Calder study found the treatment was effective in patients over 65 years old.",
+              "span_refs": [
+                "doc:9afecfba5538#0-81"
+              ]
+            },
+            {
+              "text": "The Calder study found the treatment was ineffective in patients over 65 years old.",
+              "span_refs": [
+                "doc:b9c7d8a58b8d#0-83"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered",
+          "conflicts": [
+            {
+              "a": "premise:792abb597e022e39",
+              "b": "premise:c4260fb6635f0155",
+              "note": "the two sources say opposite things"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Numeric: two counts from one source and a sum the harness recomputes.",
+        "effort": "standard",
+        "subquestions": [
+          "how many residents did northfield and southfield have in the 2020 census"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "Northfield had 12,400 residents in the 2020 census. [premise:4edce37341df9cb6]\nSouthfield had 8,150 residents in the 2020 census. [premise:642c2b9a78171333]\nTogether they had 20,550 residents. [finding:2250ec6e001dfe9e]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://census.example.gov/fields"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "Northfield had 12,400 residents in the 2020 census.",
+              "span_refs": [
+                "doc:1aabea020e6d#0-103"
+              ]
+            },
+            {
+              "text": "Southfield had 8,150 residents in the 2020 census.",
+              "span_refs": [
+                "doc:1aabea020e6d#0-103"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered",
+          "findings": [
+            {
+              "text": "Northfield and Southfield together had 20,550 residents in the 2020 census.",
+              "premise_ids": [
+                "premise:4edce37341df9cb6",
+                "premise:642c2b9a78171333"
+              ],
+              "edge_type": "computes",
+              "operation": {
+                "op": "sum",
+                "operands": [
+                  {
+                    "premise_id": "premise:4edce37341df9cb6",
+                    "value": "12,400"
+                  },
+                  {
+                    "premise_id": "premise:642c2b9a78171333",
+                    "value": "8,150"
+                  }
+                ],
+                "output": "20550"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

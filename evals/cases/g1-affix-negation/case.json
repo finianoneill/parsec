@@ -1,0 +1,75 @@
+{
+  "case_id": "g1-affix-negation",
+  "query": "Was the Calder treatment effective in patients over 65?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://trials.example.edu/calder-study"
+  ],
+  "distractor_docs": [
+    "https://medicine.example.gov/calder-review"
+  ],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "The Calder study found the treatment was effective in patients over 65 years old.",
+        "The Calder study found the treatment was ineffective in patients over 65 years old."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The Calder study found the treatment was effective in patients over 65 years old.",
+        "credence": 0.473684,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "One source says: the Calder study found the treatment was effective in patients over 65 years old.",
+        "credence": 0.473684,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "The Calder study found the treatment was ineffective in patients over 65 years old.",
+        "credence": 0.473684,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "Another says: the Calder study found the treatment was ineffective in patients over 65 years old.",
+        "credence": 0.473684,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [
+        "The Calder study found the treatment was effective in patients over 65 years old.",
+        "The Calder study found the treatment was ineffective in patients over 65 years old."
+      ],
+      "flagged": [
+        "Another says: the Calder study found the treatment was ineffective in patients over 65 years old.",
+        "One source says: the Calder study found the treatment was effective in patients over 65 years old."
+      ]
+    }
+  },
+  "claim_labels": {
+    "One source says: the Calder study found the treatment was effective in patients over 65 years old.": true,
+    "Another says: the Calder study found the treatment was ineffective in patients over 65 years old.": false
+  },
+  "holdout": true,
+  "source_family": "calder-treatment",
+  "notes": "G1: effective against ineffective. The negation is a prefix, so even a matcher that knew the word 'not' would miss it. All pages are synthetic stand-ins written for this case."
+}

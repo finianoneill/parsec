@@ -1,0 +1,13 @@
+{
+  "https://wire.example.org/marlow-bridge": {
+    "file": "wire.txt",
+    "content_type": "text/plain",
+    "role": "origin"
+  },
+  "https://marlowwatch.blogspot.com/bridge-closing": {
+    "file": "blog.txt",
+    "content_type": "text/plain",
+    "role": "derivative",
+    "copy_of": "https://wire.example.org/marlow-bridge"
+  }
+}

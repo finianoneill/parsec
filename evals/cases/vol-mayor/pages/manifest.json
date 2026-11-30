@@ -1,0 +1,12 @@
+{
+  "https://northfield.example.gov/council/2021": {
+    "file": "council-2021.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://northfield.example.gov/council/2025": {
+    "file": "council-2025.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

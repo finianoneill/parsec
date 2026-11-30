@@ -1,0 +1,71 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Conflict between two strong sources over a figure. Neither is believed as it would be alone: 0.47 each, where either alone is 0.90.",
+        "effort": "standard",
+        "subquestions": [
+          "how many residents did the 2020 census count in marlow"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "One source says: the 2020 census counted 48,200 residents in Marlow. [premise:54f643135d27fc9a]\nAnother says: the 2020 census counted 51,900 residents in Marlow. [premise:b573c30e487600a5]\nThe two sources contradict each other, so this is not established. [narrative]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://census.example.gov/marlow"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://demography.example.edu/marlow"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The 2020 census counted 48,200 residents in Marlow.",
+              "span_refs": [
+                "doc:dbf844e1d351#0-51"
+              ]
+            },
+            {
+              "text": "The 2020 census counted 51,900 residents in Marlow.",
+              "span_refs": [
+                "doc:e003c99408f1#0-51"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered",
+          "conflicts": [
+            {
+              "a": "premise:54f643135d27fc9a",
+              "b": "premise:b573c30e487600a5",
+              "note": "the two sources say opposite things"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

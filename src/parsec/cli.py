@@ -345,6 +345,12 @@ def build_parser() -> argparse.ArgumentParser:
     ev_run.add_argument("cases_root", type=Path)
     ev_run.add_argument("--out", type=Path, required=True, help="Write results JSON here")
     ev_run.add_argument("--label", default="")
+    ev_run.add_argument(
+        "--tier", choices=["live", "harness"], default="live",
+        help="live: a real model over each case's frozen corpus. harness: no model, no "
+        "network, no keys — a scripted model over each case's own pages (A1) and its "
+        "recorded graph re-scored (A2); only cases that declare the tier run",
+    )
     ev_run.add_argument("--model", default=DEFAULT_MODEL)
     ev_run.add_argument(
         "--judge", choices=["openai", "none"], default="none",
@@ -1293,15 +1299,24 @@ def _eval_port_case(args) -> int:
 
 
 def _eval_run(args) -> int:
-    from parsec.evals.case import discover_cases
+    from parsec.evals.case import discover_cases, load_case
     from parsec.evals.metrics import default_metrics
     from parsec.evals.runner import run_cases
     from parsec.evals.support import make_support_checker
 
-    case_dirs = discover_cases(args.cases_root)
-    if not case_dirs:
+    found = discover_cases(args.cases_root)
+    if not found:
         console.print(f"[red]no cases found under {args.cases_root}[/red]")
         return EXIT_USAGE
+    case_dirs = [d for d in found if args.tier in load_case(d).tiers]
+    if not case_dirs:
+        console.print(
+            f"[red]none of the {len(found)} cases under {args.cases_root} "
+            f"runs in the {args.tier} tier[/red]"
+        )
+        return EXIT_USAGE
+    if args.tier == "harness":
+        return _eval_run_harness(args, case_dirs)
     names = [n.strip() for n in args.metrics.split(",") if n.strip()] if args.metrics else None
 
     def factory(config: RunConfig):
@@ -1348,6 +1363,41 @@ def _eval_run(args) -> int:
     console.print(f"aggregate: {payload['aggregate']}  →  {args.out}")
     if payload["loss_histogram"]:
         console.print(f"losses: {_format_histogram(payload['loss_histogram'])}  (`parsec eval analyze {args.out}`)")
+    return EXIT_OK if all(r.error is None for r in run.results) else EXIT_ERROR
+
+
+def _eval_run_harness(args, case_dirs: list[Path]) -> int:
+    """The keyless tier: a scripted model over each case's own pages, then
+    its recorded graph re-scored. Never builds a model adapter."""
+    from parsec.evals.harness import run_harness_cases
+
+    with tempfile.TemporaryDirectory(prefix="parsec-eval-") as workdir:
+        run = asyncio.run(
+            run_harness_cases(case_dirs, Path(workdir), RealClock(), label=args.label)
+        )
+    payload = run.to_payload()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    table = Table(
+        "case", "status", "citation", "support", "separation", "credence err", "verdicts", "exact"
+    )
+    fmt = lambda v: "—" if v is None else f"{v:.2f}"  # noqa: E731
+    for r in run.results:
+        s = r.scores
+        table.add_row(
+            r.case_id, r.status, fmt(s.get("citation_faithfulness")), fmt(s.get("claim_support")),
+            fmt(s.get("premise_separation")), fmt(s.get("credence_error")),
+            fmt(s.get("verdict_match")), fmt(s.get("exact_match")),
+        )
+    console.print(table)
+    for r in run.results:
+        if r.error is not None:
+            console.print(f"[red]{escape(r.case_id)}: {escape(r.error)}[/red]")
+    console.print(
+        f"{len(case_dirs)} cases, {len(run.results)} results · "
+        f"aggregate: {payload['aggregate']}  →  {args.out}"
+    )
     return EXIT_OK if all(r.error is None for r in run.results) else EXIT_ERROR
 
 

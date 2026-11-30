@@ -28,6 +28,11 @@ from typing import Literal, Protocol
 
 from parsec.evals.case import EvalCase
 from parsec.evals.exact_match import exact_match
+from parsec.evals.expectations import (
+    score_credence_error,
+    score_premise_separation,
+    score_verdicts,
+)
 from parsec.evals.judge import judge_synthesis
 from parsec.evals.scoring import (
     score_citation_faithfulness,
@@ -59,7 +64,9 @@ class MetricContext:
     ledger: Ledger
     session_id: str
     case: EvalCase
-    status: str = "done"
+    # The run's status; None when the session was not run but re-scored from
+    # its recorded graph (harness tier A2).
+    status: str | None = "done"
     answer: str | None = None
     support_checker: SupportChecker = field(default_factory=MechanicalSupportChecker)
     # The run's checked short answer ("" when it produced none it could
@@ -270,6 +277,57 @@ class ExactMatch:
             self.name, self.tier, 1.0 if matched else 0.0,
             {"final_answer": ctx.final_answer, "expected_answer": expected},
         )
+
+
+@register
+class PremiseSeparation:
+    """Did intake keep different facts apart, and end with the number of
+    premises the case expects? The fraction of those checks that hold."""
+
+    name = "premise_separation"
+    tier: Tier = "mechanical"
+    direction: Direction = "higher"
+
+    async def score(self, ctx: MetricContext) -> MetricResult:
+        if ctx.case.expect is None:
+            return MetricResult(self.name, self.tier, None)
+        value, details = score_premise_separation(ctx.conn, ctx.session_id, ctx.case.expect)
+        return MetricResult(self.name, self.tier, value, details)
+
+
+@register
+class CredenceError:
+    """Mean absolute distance between the credences the case expects and
+    the ones today's rules compute over the session's graph. 0 is exact."""
+
+    name = "credence_error"
+    tier: Tier = "mechanical"
+    direction: Direction = "lower"
+
+    async def score(self, ctx: MetricContext) -> MetricResult:
+        if ctx.case.expect is None:
+            return MetricResult(self.name, self.tier, None)
+        value, details = score_credence_error(ctx.conn, ctx.session_id, ctx.case.expect)
+        return MetricResult(self.name, self.tier, value, details)
+
+
+@register
+class VerdictMatch:
+    """The fraction of the case's expected verdicts the harness reaches:
+    run status, verify violations, unverified sentences, conflicted
+    premises, flagged claims."""
+
+    name = "verdict_match"
+    tier: Tier = "mechanical"
+    direction: Direction = "higher"
+
+    async def score(self, ctx: MetricContext) -> MetricResult:
+        if ctx.case.expect is None:
+            return MetricResult(self.name, self.tier, None)
+        value, details = score_verdicts(
+            ctx.conn, ctx.blobs, ctx.session_id, ctx.case.expect, ctx.status
+        )
+        return MetricResult(self.name, self.tier, value, details)
 
 
 class SynthesisJudge:

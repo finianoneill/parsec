@@ -1,0 +1,76 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Syndication: the wire story, a rewrite of it, and the council's own minutes. The minutes are a second, independent source; the rewrite is not a third. 1 - (1 - 0.6)(1 - 0.9) = 0.96.",
+        "effort": "standard",
+        "subquestions": [
+          "what did the marlow city council decide about the ferry street bridge"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "The Marlow city council voted to close the Ferry Street bridge for repairs. [premise:1ba1328f8e9cfc97]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://wire.example.org/marlow-bridge"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://dailynews.example.com/marlow-bridge"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://council.marlow.example.gov/minutes/item-7"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Marlow city council voted to close the Ferry Street bridge for repairs.",
+              "span_refs": [
+                "doc:6259027e2a8d#0-144"
+              ]
+            },
+            {
+              "text": "The Marlow city council voted to close the Ferry Street bridge for repairs.",
+              "span_refs": [
+                "doc:da1efc64368a#0-139"
+              ]
+            },
+            {
+              "text": "The Marlow city council voted to close the Ferry Street bridge for repairs.",
+              "span_refs": [
+                "doc:9eed428b5201#0-168"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

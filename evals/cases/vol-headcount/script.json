@@ -1,0 +1,85 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Volatile: each page states the date of its own figure, and the premise carries it (as_of). The observation is dated from the span, not from when it was fetched.",
+        "effort": "standard",
+        "subquestions": [
+          "how many people does alder corp employ now",
+          "how many people did alder corp employ in 2024"
+        ],
+        "target_times": [
+          "now",
+          "in 2024"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "As of December 2025, Alder Corp employed 1,720 people. [premise:536b5bc7564f14f1]\nAs of March 2024, it employed 1,500 people. [premise:cb80b129c75b8e76]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://filings.example.gov/alder/staff-2025"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "As of December 2025, Alder Corp employed 1,720 people.",
+              "span_refs": [
+                "doc:d13e3d9aa17a#0-54"
+              ],
+              "claim_class": "volatile",
+              "as_of": "December 2025"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ],
+    "sq-2": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://filings.example.gov/alder/staff-2024"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "As of March 2024, Alder Corp employed 1,500 people.",
+              "span_refs": [
+                "doc:73a497eeebdb#0-51"
+              ],
+              "claim_class": "volatile",
+              "as_of": "March 2024"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

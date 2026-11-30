@@ -1,0 +1,6 @@
+{"created_seq":32,"dst_node_id":"sourcespan:67d3bdd81c00d40d","edge_id":"d8fa9a73e389c814","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-gaia-tower-ratio-a1","src_node_id":"premise:2e2dbfdd74091eed"}
+{"created_seq":62,"dst_node_id":"sourcespan:0657a85bce590155","edge_id":"c461003194c2d447","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-gaia-tower-ratio-a1","src_node_id":"premise:1f0b1d3a5a4515ff"}
+{"created_seq":79,"dst_node_id":"premise:2e2dbfdd74091eed","edge_id":"e51fe98d2969115d","edge_type":"computes","payload_json":{},"session_id":"eval-gaia-tower-ratio-a1","src_node_id":"finding:77af8045bd19f830"}
+{"created_seq":80,"dst_node_id":"premise:1f0b1d3a5a4515ff","edge_id":"4b32ab3973a160c3","edge_type":"computes","payload_json":{},"session_id":"eval-gaia-tower-ratio-a1","src_node_id":"finding:77af8045bd19f830"}
+{"created_seq":90,"dst_node_id":"finding:77af8045bd19f830","edge_id":"f01d7e9eed153267","edge_type":"aggregates","payload_json":{},"session_id":"eval-gaia-tower-ratio-a1","src_node_id":"reportclaim:32bd6282f5a55473"}
+{"created_seq":92,"dst_node_id":"finding:77af8045bd19f830","edge_id":"f3883992e4fe0cda","edge_type":"aggregates","payload_json":{},"session_id":"eval-gaia-tower-ratio-a1","src_node_id":"reportclaim:100b608094fde393"}

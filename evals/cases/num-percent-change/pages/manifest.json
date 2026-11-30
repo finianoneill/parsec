@@ -1,0 +1,12 @@
+{
+  "https://library.example.gov/marlow/2010": {
+    "file": "report-2010.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://friends-of-marlow.example.org/2020": {
+    "file": "report-2020.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

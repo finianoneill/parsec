@@ -1,0 +1,4 @@
+{"created_seq":32,"dst_node_id":"sourcespan:55133951dd916fce","edge_id":"68427a8a94e1da36","edge_type":"extracts","payload_json":{"date_source":"published","observed_at":"2025-12-15/2025-12-15"},"session_id":"eval-vol-ferry-fare-a1","src_node_id":"premise:80f433c3931df524"}
+{"created_seq":62,"dst_node_id":"sourcespan:d85b4c405e41e521","edge_id":"34fcac61a254f4a1","edge_type":"extracts","payload_json":{"date_source":"published","observed_at":"2023-03-01/2023-03-01"},"session_id":"eval-vol-ferry-fare-a1","src_node_id":"premise:b332d4da75c0b732"}
+{"created_seq":84,"dst_node_id":"premise:80f433c3931df524","edge_id":"941835c955ec8c90","edge_type":"aggregates","payload_json":{},"session_id":"eval-vol-ferry-fare-a1","src_node_id":"reportclaim:bb0f7487581885ca"}
+{"created_seq":86,"dst_node_id":"premise:b332d4da75c0b732","edge_id":"eb22cc549dd45e45","edge_type":"aggregates","payload_json":{},"session_id":"eval-vol-ferry-fare-a1","src_node_id":"reportclaim:dc60265f39a9adef"}

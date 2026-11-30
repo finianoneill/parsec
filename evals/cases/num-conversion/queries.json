@@ -1,0 +1,16 @@
+{
+  "How long is a marathon in kilometres?": [
+    {
+      "title": "distance",
+      "url": "https://athletics.example.gov/marathon-miles",
+      "snippet": "A marathon is 26.2 miles long."
+    }
+  ],
+  "how long is a marathon in kilometres": [
+    {
+      "title": "distance",
+      "url": "https://athletics.example.gov/marathon-miles",
+      "snippet": "A marathon is 26.2 miles long."
+    }
+  ]
+}

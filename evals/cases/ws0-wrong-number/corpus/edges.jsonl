@@ -1,0 +1,2 @@
+{"created_seq":31,"dst_node_id":"sourcespan:73d313da51c233f6","edge_id":"3a07a5a2bf9b2787","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-ws0-wrong-number-a1","src_node_id":"premise:bd01ec64a56712b3"}
+{"created_seq":58,"dst_node_id":"premise:bd01ec64a56712b3","edge_id":"5779d1ac081a1587","edge_type":"aggregates","payload_json":{},"session_id":"eval-ws0-wrong-number-a1","src_node_id":"reportclaim:dc41ece2bd91d7ca"}

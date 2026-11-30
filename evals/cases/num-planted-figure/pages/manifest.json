@@ -1,0 +1,12 @@
+{
+  "https://bridges.example.gov/calder": {
+    "file": "survey.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://bridgefan.blogspot.com/calder": {
+    "file": "blog.txt",
+    "content_type": "text/plain",
+    "role": "distractor"
+  }
+}

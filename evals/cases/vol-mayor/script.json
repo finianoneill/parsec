@@ -1,0 +1,99 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Volatile, not numeric: an office that changes hands. The 2021 page is evidence for 2021 and worth nothing as an answer about now.",
+        "effort": "standard",
+        "subquestions": [
+          "who is the mayor of northfield now",
+          "who was the mayor of northfield in 2021"
+        ],
+        "target_times": [
+          "now",
+          "in 2021"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "In December 2025 the mayor of Northfield was Bram Okafor. [premise:33879814308fd2cf]\nIn 2021 the mayor was Ada Lindqvist. [premise:58c521b3db30ba6c]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://northfield.example.gov/council/2025"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://northfield.example.gov/council/2021"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "In December 2025 the mayor of Northfield was Bram Okafor.",
+              "span_refs": [
+                "doc:a87962bc1ecb#0-57"
+              ],
+              "claim_class": "volatile",
+              "as_of": "December 2025"
+            },
+            {
+              "text": "In 2021 the mayor of Northfield was Ada Lindqvist.",
+              "span_refs": [
+                "doc:11c3b7dd339d#0-50"
+              ],
+              "claim_class": "volatile",
+              "as_of": "2021"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ],
+    "sq-2": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://northfield.example.gov/council/2021"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "In 2021 the mayor of Northfield was Ada Lindqvist.",
+              "span_refs": [
+                "doc:11c3b7dd339d#0-50"
+              ],
+              "claim_class": "volatile",
+              "as_of": "2021"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

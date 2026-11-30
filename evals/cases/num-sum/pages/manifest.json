@@ -1,0 +1,7 @@
+{
+  "https://census.example.gov/fields": {
+    "file": "census.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

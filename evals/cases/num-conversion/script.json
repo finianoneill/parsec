@@ -1,0 +1,74 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Numeric: a unit conversion (26.2 miles is 42.2 km to one decimal place).",
+        "effort": "standard",
+        "subquestions": [
+          "how long is a marathon in kilometres"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "A marathon is about 42.2 kilometres long. [finding:2c6c07f225bbfa30]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://athletics.example.gov/marathon-miles"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "A marathon is 26.2 miles long.",
+              "span_refs": [
+                "doc:c03514df1c2b#0-30"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered",
+          "findings": [
+            {
+              "text": "A marathon is about 42.2 km long.",
+              "premise_ids": [
+                "premise:7c4dcd74e41ebea0"
+              ],
+              "edge_type": "computes",
+              "operation": {
+                "op": "convert",
+                "operands": [
+                  {
+                    "premise_id": "premise:7c4dcd74e41ebea0",
+                    "value": "26.2"
+                  }
+                ],
+                "unit_from": "mi",
+                "unit_to": "km",
+                "precision": "0.1",
+                "output": "42.2"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -95,9 +95,13 @@ def test_metric_bundle(graph, db, blobs, event_log, ledger):
     assert scores.tiers == {
         "citation_faithfulness": "mechanical", "coverage": "mechanical",
         "nugget_recall": "mechanical", "claim_support": "mechanical",
-        "exact_match": "mechanical", "synthesis": "advisory",
+        "exact_match": "mechanical", "premise_separation": "mechanical",
+        "credence_error": "mechanical", "verdict_match": "mechanical", "synthesis": "advisory",
     }
     assert scores.exact_match is None  # the case has no gold short answer
+    # ... and no exact expectations
+    assert scores.premise_separation is None and scores.credence_error is None
+    assert scores.verdict_match is None
     assert scores.to_payload()["claims_total"] == 1
     with pytest.raises(AttributeError):
         scores.no_such_axis  # noqa: B018 — the attribute access is the test

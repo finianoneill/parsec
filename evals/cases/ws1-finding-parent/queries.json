@@ -1,0 +1,26 @@
+{
+  "When did the county's first steel bridge open?": [
+    {
+      "title": "opening",
+      "url": "https://bridges.example.gov/calder/history",
+      "snippet": "The Calder bridge opened to traffic in 1932."
+    },
+    {
+      "title": "blog",
+      "url": "https://countyhistory.blogspot.com/first-steel-bridge",
+      "snippet": "The Calder bridge was the first steel bridge in the county."
+    }
+  ],
+  "when did the first steel bridge in the county open": [
+    {
+      "title": "opening",
+      "url": "https://bridges.example.gov/calder/history",
+      "snippet": "The Calder bridge opened to traffic in 1932."
+    },
+    {
+      "title": "blog",
+      "url": "https://countyhistory.blogspot.com/first-steel-bridge",
+      "snippet": "The Calder bridge was the first steel bridge in the county."
+    }
+  ]
+}

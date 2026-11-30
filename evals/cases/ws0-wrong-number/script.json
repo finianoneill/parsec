@@ -1,0 +1,55 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "WS0 regression: a sentence cites the right premise with the wrong number (32.6 for 3.26), in the draft and again after repair. It must ship marked unverified.",
+        "effort": "standard",
+        "subquestions": [
+          "how many light-years is one parsec"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "One parsec equals 32.6 light-years. [premise:bd01ec64a56712b3]"
+    },
+    {
+      "text": "One parsec equals 32.6 light-years. [premise:bd01ec64a56712b3]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://units.example.gov/parsec"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "One parsec equals 3.26 light-years.",
+              "span_refs": [
+                "doc:dc3ce493f006#0-35"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "What is the listed price of the Tessel kit now, and what was it in 2019?": [
+    {
+      "title": "listing",
+      "url": "https://market.example.gov/tessel",
+      "snippet": "The listed price of the Tessel kit was 10 dollars in 2019."
+    }
+  ],
+  "what is the listed price of the tessel kit now": [
+    {
+      "title": "listing",
+      "url": "https://market.example.gov/tessel",
+      "snippet": "The listed price of the Tessel kit was 10 dollars in 2019."
+    }
+  ],
+  "what was the listed price of the tessel kit in 2019": [
+    {
+      "title": "listing",
+      "url": "https://market.example.gov/tessel",
+      "snippet": "The listed price of the Tessel kit was 10 dollars in 2019."
+    }
+  ]
+}

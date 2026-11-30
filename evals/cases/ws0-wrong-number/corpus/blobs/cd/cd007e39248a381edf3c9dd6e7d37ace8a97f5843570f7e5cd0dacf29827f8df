@@ -1,0 +1,1 @@
+{"content":[{"text":"One parsec equals 32.6 light-years. [premise:bd01ec64a56712b3]","type":"text"}],"id":"msg_writer_1","model":"scripted","role":"assistant","stop_reason":"end_turn","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":100,"output_tokens":50}}

@@ -1,0 +1,64 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "G1: the FDA and the EMA, one entity apart. Both sentences are true and they are two facts: merged, one regulator's approval was credited to the other's source.",
+        "effort": "standard",
+        "subquestions": [
+          "which regulators approved the orrin drug in march 2024"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "The drug was approved by the FDA in March 2024. [premise:ec3f62aa6dd12cdc]\nIt was approved by the EMA in March 2024. [premise:ed5fa18ae47ff4f8]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://approvals.example.gov/orrin"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://medicines.example.org/orrin"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The drug was approved by the FDA in March 2024 for adults with severe asthma.",
+              "span_refs": [
+                "doc:1909f36207cc#0-77"
+              ]
+            },
+            {
+              "text": "The drug was approved by the EMA in March 2024 for adults with severe asthma.",
+              "span_refs": [
+                "doc:4a95a1aac241#0-77"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

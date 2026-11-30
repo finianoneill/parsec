@@ -1,0 +1,38 @@
+{
+  "How many minutes does the Marlow express take to cover the whole Marlow line at its average speed?": [
+    {
+      "title": "line",
+      "url": "https://rail.example.gov/marlow-line",
+      "snippet": "The Marlow line is 180 km long."
+    },
+    {
+      "title": "express",
+      "url": "https://rail.example.gov/marlow-express",
+      "snippet": "The Marlow express averages 120 km per hour."
+    }
+  ],
+  "how long is the marlow line": [
+    {
+      "title": "line",
+      "url": "https://rail.example.gov/marlow-line",
+      "snippet": "The Marlow line is 180 km long."
+    },
+    {
+      "title": "express",
+      "url": "https://rail.example.gov/marlow-express",
+      "snippet": "The Marlow express averages 120 km per hour."
+    }
+  ],
+  "what is the average speed of the marlow express": [
+    {
+      "title": "line",
+      "url": "https://rail.example.gov/marlow-line",
+      "snippet": "The Marlow line is 180 km long."
+    },
+    {
+      "title": "express",
+      "url": "https://rail.example.gov/marlow-express",
+      "snippet": "The Marlow express averages 120 km per hour."
+    }
+  ]
+}

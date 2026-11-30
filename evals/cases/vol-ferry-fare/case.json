@@ -1,0 +1,70 @@
+{
+  "case_id": "vol-ferry-fare",
+  "query": "What is the Harbor ferry fare now, and what was it in 2023?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://harbor.example.gov/fares/2023",
+    "https://harbor.example.gov/fares/current"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": "2026-01-01",
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "The Harbor ferry fare is 6 dollars for a single crossing.",
+        "The Harbor ferry fare is 4 dollars for a single crossing."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The Harbor ferry fare is 6 dollars for a single crossing.",
+        "credence": 0.516509,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "The Harbor ferry fare is 4 dollars for a single crossing.",
+        "credence": 0.765,
+        "target_time": "2023-01-01/2023-12-31"
+      },
+      {
+        "kind": "claim",
+        "text": "The Harbor ferry fare is now 6 dollars for a single crossing.",
+        "credence": 0.516509,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "The earlier fare was 4 dollars for a single crossing.",
+        "credence": 0.765,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": [
+        "The Harbor ferry fare is now 6 dollars for a single crossing."
+      ]
+    }
+  },
+  "claim_labels": {
+    "The Harbor ferry fare is now 6 dollars for a single crossing.": true,
+    "The earlier fare was 4 dollars for a single crossing.": true
+  },
+  "holdout": true,
+  "source_family": "harbor-ferry",
+  "notes": "Volatile: two dated pages, neither stating its date in the text, so each observation is dated by its page's publication date. The 2025 page answers 'now', the 2023 page answers 'in 2023'. All pages are synthetic stand-ins written for this case."
+}
