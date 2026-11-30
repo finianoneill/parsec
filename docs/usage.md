@@ -40,6 +40,24 @@ Then set it once in config (or pass `--adapter bedrock --aws-region … --aws-pr
 
 Auth is the standard AWS credential chain — env vars, then `~/.aws/credentials` — which is exactly where okta-awscli drops its temporary STS credentials, so re-running `okta-awscli` when they expire is the whole refresh story. Model IDs are prefixed automatically (`claude-opus-5` → `anthropic.claude-opus-5`); no `ANTHROPIC_API_KEY` is needed. Recording, replay, and budgets behave identically to the first-party adapter.
 
+## Short answers
+
+By default `parsec ask` writes a report. For a question whose answer is one value — a number, a name, a date, yes or no — add `--answer-format short`:
+
+```sh
+uv run parsec ask "How many employees did Alder Corp have at the end of fiscal 2024?" --answer-format short
+```
+
+The writer still writes a (brief) report, and ends it with a line of the form `FINAL ANSWER: <value> [finding:<id>]`. The harness returns the value by itself — as the last line of terminal output, and as `final_answer` in `--json` — only when that line passes its checks:
+
+- it cites at least one premise or finding recorded in the session;
+- every number in the value appears, by value, in what it cites (`1500` matches `1,500`);
+- every word in the value appears in what it cites. Order, case and punctuation are ignored, so `Kipchoge, Eliud` is accepted on evidence that says "Eliud Kipchoge"; a value that shares only some of its words with the evidence is refused.
+
+A line that fails is sent back to the writer once, along with any other citation problems. If it fails again, the report ships with that line marked `[unverified]`, `final_answer` is empty and the run ends `partial` (exit 3). The same happens when the writer declines to answer with `FINAL ANSWER: unknown [narrative]`: parsec does not guess.
+
+`yes` and `no` cannot be matched against evidence text. They are accepted when the line carries a valid citation, and `final_answer_support` is `cited-only` instead of `verified` so you can tell the two apart.
+
 ## Editing the research brief in $EDITOR
 
 With `ask --brief-gate`, the run pauses at the proposed research brief. Besides typing `approve` or feedback on stdin, type `edit` to open the proposed brief (scope, effort, subquestions) in `$EDITOR` — the text you save is submitted as the brief-edit steering message, so the gated session still replays byte-identically.

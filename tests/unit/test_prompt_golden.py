@@ -198,6 +198,57 @@ def test_every_prompt_piece_is_pinned(release):
     assert set(_actual(behaviour)) == set(golden)
 
 
+# answer_format "short" is not a behaviour version: it adds one block to the
+# writer's system prompt and changes nothing else. Its bytes are pinned here
+# under the behaviour versions of the release it first shipped beside. A
+# later release whose writer prompt differs pins its own short set.
+GOLDEN_SHORT: dict[str, dict[str, str]] = {
+    "0.2.1": {
+        "writer_system": "6a8b49d5d12e91dc",
+        "req:writer:system": "2b2201643f37b2b7",
+        "req:writer:full": "b1ab1a9a32a92636",
+    },
+}
+
+
+def _actual_short(behaviour: dict) -> dict[str, str]:
+    out = {"writer_system": sha256_hex(prompts.writer_system(_short_config(behaviour)))}
+    for strategy in ("system", "full"):
+        request = prompts.build_writer_request(
+            _short_config(behaviour, strategy), [{"role": "user", "content": "hello"}]
+        )
+        out[f"req:writer:{strategy}"] = request.prompt_hash
+    return {key: value[:16] for key, value in out.items()}
+
+
+def _short_config(behaviour: dict, cache_strategy: str = "system") -> RunConfig:
+    return _config(behaviour, cache_strategy).model_copy(update={"answer_format": "short"})
+
+
+@pytest.mark.parametrize("release", sorted(GOLDEN_SHORT))
+def test_short_answer_prompt_bytes_are_frozen(release):
+    behaviour, report = RELEASES[release]
+    assert _actual_short(behaviour) == GOLDEN_SHORT[release], (
+        f"the short-answer writer prompt changed under the {release} behaviour versions — "
+        "short-answer recordings will no longer replay. Do not update the hash."
+    )
+    # and it is the report prompt plus the short-answer rules, nothing else
+    config = _config(behaviour)
+    assert prompts.writer_system(_short_config(behaviour)) == (
+        prompts.writer_system(config) + prompts.WRITER_SHORT_ANSWER_RULES
+    )
+    assert _actual_short(behaviour)["writer_system"] != report["writer_system"]
+
+
+@pytest.mark.parametrize("release", sorted(RELEASES))
+def test_the_answer_format_changes_only_the_writer(release):
+    behaviour, _ = RELEASES[release]
+    config, short = _config(behaviour), _short_config(behaviour)
+    assert prompts.decomposer_system(short) == prompts.decomposer_system(config)
+    assert prompts.subagent_system(short) == prompts.subagent_system(config)
+    assert prompts.repair_template(short) == prompts.repair_template(config)
+
+
 NEWEST_RELEASE = "0.2.1"
 
 

@@ -148,6 +148,26 @@ def _writer_system(
 
 WRITER_SYSTEM_SENTENCE_CHECK = _writer_system(sentence_rules=True, claim_rules=False)
 
+# answer_format "short" (loop.final_answer): appended to whatever the
+# session's behaviour versions select, so the report-mode bytes are untouched.
+# Prompt bytes: frozen once a release records them.
+WRITER_SHORT_ANSWER_RULES = (
+    "\n\nShort answer (mechanically enforced): the question asks for one value. Keep the "
+    "report to the few sentences that support it, then end with one last line of exactly "
+    "this form:\n"
+    "FINAL ANSWER: <value> [finding:<id>]\n"
+    "- <value> is the answer alone: a number, a name, a short phrase, or a comma-separated "
+    "list. No sentence around it, no units unless the question asks for them, and no "
+    "thousands separators in a number.\n"
+    "- Cite on that line the premise or finding that states the value. A number must appear "
+    "in what you cite, and so must every word of a name or phrase: give it in the evidence's "
+    "own words.\n"
+    "- For a yes-or-no question the value is yes or no, cited to the evidence that decides "
+    "it.\n"
+    "- If the evidence does not establish the answer, do not guess: write "
+    "FINAL ANSWER: unknown [narrative] and say in the report what is missing."
+)
+
 SUBMIT_SUBQUESTIONS_SCHEMA: dict = {
     "name": "submit_subquestions",
     "description": "Submit the research brief: scope, effort estimate, and decomposition.",
@@ -298,12 +318,15 @@ def subagent_system(config: RunConfig) -> str:
 
 
 def writer_system(config: RunConfig) -> str:
-    return _writer_system(
+    text = _writer_system(
         sentence_rules=behaviour_level(config.sentence_check) >= 1,
         claim_rules=behaviour_level(config.claim_credence) >= 2,
         derivation_rules=behaviour_level(config.derivations) >= 2,
         dating_rules=behaviour_level(config.recency) >= 2,
     )
+    if config.answer_format == "short":
+        text += WRITER_SHORT_ANSWER_RULES
+    return text
 
 
 def repair_template(config: RunConfig) -> str:

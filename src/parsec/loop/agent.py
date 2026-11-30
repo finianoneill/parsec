@@ -56,6 +56,7 @@ from parsec.loop import compaction, prompts, turns
 from parsec.loop.citations import (
     CitationCheck,
     check_citations,
+    final_answer_of,
     mark_unverified,
     write_claims,
 )
@@ -193,6 +194,11 @@ class RunResult:
     low_confidence: list[str] = field(default_factory=list)  # claims below stakes threshold
     unused_sources: list[str] = field(default_factory=list)  # consulted-but-unused URLs
     turns: int = 0
+    # answer_format "short": the checked value of the FINAL ANSWER line, ""
+    # when there is none the harness can stand behind; and how it was checked
+    # ("verified" | "cited-only"). See loop.final_answer.
+    final_answer: str = ""
+    final_answer_support: str | None = None
 
 
 class OrchestratorLoop:
@@ -306,6 +312,8 @@ class OrchestratorLoop:
         self.submit_reserved = behaviour_level(config.subagent_submit) >= 1
         # G11: `done` also requires every planned subquestion answered.
         self.run_status = behaviour_level(config.run_status)
+        # G12: the answer ends with a checked FINAL ANSWER line.
+        self.short_answer = config.answer_format == "short"
         # Optional progress hook for the live CLI view; called with snapshots.
         self.reporter: Callable[[dict], None] | None = None
 
@@ -477,15 +485,26 @@ class OrchestratorLoop:
                     row["sq_id"] for row in unanswered_subquestions(self.coverage.all(sid))
                 ]
                 emitted["unanswered"] = unanswered
+            # A short answer the harness cannot stand behind is no answer:
+            # the report still ships, and the run is partial.
+            final = final_answer_of(check) if self.short_answer else None
+            if self.short_answer:
+                emitted["final_answer"] = final.value if final else ""
+                emitted["final_answer_support"] = final.support if final else None
             self.event_log.append(sid, "harness", EventType.ANSWER_EMITTED, emitted)
+            answered = final is not None or not self.short_answer
             status = (
-                "done" if (not partial and check.ok and vreport.ok and not unanswered) else "partial"
+                "done"
+                if (not partial and check.ok and vreport.ok and not unanswered and answered)
+                else "partial"
             )
             sm.transition(AgentState.DONE, status)
             self._finish(sid, status, answer_blob)
             return RunResult(
                 sid, status, answer, claims, check.problems, violations, coverage,
                 low_confidence, [d["url"] for d in omissions.unused_documents], self.turns,
+                final_answer=final.value if final else "",
+                final_answer_support=final.support if final else None,
             )
 
         except BudgetExceeded as exc:
@@ -1979,6 +1998,7 @@ class OrchestratorLoop:
             return check_citations(
                 text, sid, self.dag,
                 structure_lines_narrative=structure, sentence_check=self.sentence_check,
+                final_answer=self.short_answer,
             )
 
         def remember(text: str, result: CitationCheck) -> None:

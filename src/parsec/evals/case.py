@@ -3,7 +3,8 @@
 A case is a self-contained directory:
 
     <case_dir>/
-      case.json      — case_id, query, must_find list, optional budgets
+      case.json      — case_id, query, must_find list, optional budgets,
+                       optional expected_answer (a short-answer case)
       queries.json   — search fixtures for the stubbed search provider
       data/
         parsec.db    — recorded corpus: documents, cache index, spans
@@ -75,6 +76,9 @@ class EvalCase(BaseModel):
     # measures evidence age against the day it happens to execute, and the
     # same case scores differently next month.
     as_of: str | None = None
+    # The gold short answer. A case that has one runs with answer_format
+    # "short" and is scored by `exact_match` (GAIA's rules, evals.exact_match).
+    expected_answer: str | None = None
     notes: str = ""
 
 

@@ -37,6 +37,7 @@ from parsec.config import (
 from parsec.db.connection import open_db
 from parsec.gateway.gateway import ModelGateway
 from parsec.loop.agent import OrchestratorLoop
+from parsec.loop.final_answer import CITED_ONLY
 from parsec.loop.status import shortfall
 from parsec.retrieval.embeddings import EmbeddingCache, HashedNgramEmbedder
 from parsec.retrieval.fetcher import USER_AGENT, Fetcher
@@ -202,6 +203,13 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument(
         "--learned-reliability", action="store_true",
         help="Adjust source-tier priors ±cap by truth-discovery over the session's own graph",
+    )
+    ask.add_argument(
+        "--answer-format", choices=["report", "short"], default="report",
+        help="short: for a question with one value as its answer. The report ends with a "
+        "FINAL ANSWER line, the harness checks the value against what the line cites, and "
+        "prints it alone as the last line (final_answer in --json). No value it can stand "
+        "behind means no final answer and a partial run",
     )
     ask.add_argument("--json", action="store_true", dest="as_json")
     ask.add_argument(
@@ -623,6 +631,7 @@ def cmd_ask(args) -> int:
             if args.calibration
             else None
         ),
+        answer_format=args.answer_format,
     )
     loop = _build_loop(config, conn, blobs, clock)
 
@@ -712,6 +721,9 @@ def cmd_ask(args) -> int:
                     "unused_sources": result.unused_sources,
                     "turns": result.turns,
                     "totals": totals,
+                    # "" unless --answer-format short produced a checked value
+                    "final_answer": result.final_answer,
+                    "final_answer_support": result.final_answer_support,
                 }
             )
         )
@@ -748,8 +760,20 @@ def cmd_ask(args) -> int:
                 f" · [yellow]{len(result.low_confidence)} claims below the stakes threshold[/yellow]"
                 if result.low_confidence else ""
             )
+            + (
+                " · [red]no final answer[/red]"
+                if config.answer_format == "short" and not result.final_answer else ""
+            )
             + "[/dim]"
         )
+        if result.final_answer:
+            if result.final_answer_support == CITED_ONLY:
+                console.print(
+                    "[dim]final answer is cited-only: a yes/no value carries a valid "
+                    "citation but cannot be matched against the evidence text[/dim]"
+                )
+            # The value alone on the last line, unstyled, for whatever reads it next.
+            print(result.final_answer)
     if result.status == "done":
         return EXIT_OK
     if result.status in ("partial", "halted_budget"):
