@@ -1,0 +1,13 @@
+{"created_seq":38,"dst_node_id":"sourcespan:e9a4ba8b413f7edc","edge_id":"573fe6a3cb435c92","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"frozen-v021","src_node_id":"premise:21306d8ce8a86a80"}
+{"created_seq":41,"dst_node_id":"sourcespan:69bcdb67881dbc28","edge_id":"653197030963804b","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"frozen-v021","src_node_id":"premise:33f2ac65d9aada51"}
+{"created_seq":47,"dst_node_id":"premise:33f2ac65d9aada51","edge_id":"7304044e2bc41616","edge_type":"contradicts","payload_json":{"note":"opposite directions"},"session_id":"frozen-v021","src_node_id":"premise:21306d8ce8a86a80"}
+{"created_seq":69,"dst_node_id":"sourcespan:bbd46a1ae7fa06c7","edge_id":"3c8b3a8f4dc18116","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"frozen-v021","src_node_id":"premise:eaf4f35fe81cd42a"}
+{"created_seq":96,"dst_node_id":"sourcespan:0759581857f1eaaa","edge_id":"18e34234206748bb","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"frozen-v021","src_node_id":"premise:adb924d0897d7f0b"}
+{"created_seq":119,"dst_node_id":"premise:adb924d0897d7f0b","edge_id":"cab156345d1a7fb4","edge_type":"deduces","payload_json":{},"session_id":"frozen-v021","src_node_id":"finding:2bfd53692d35ee27"}
+{"created_seq":134,"dst_node_id":"premise:eaf4f35fe81cd42a","edge_id":"837f2e5c9da1ce24","edge_type":"computes","payload_json":{},"session_id":"frozen-v021","src_node_id":"finding:806c6317f70cfe1c"}
+{"created_seq":135,"dst_node_id":"premise:adb924d0897d7f0b","edge_id":"31376e398882a2cd","edge_type":"computes","payload_json":{},"session_id":"frozen-v021","src_node_id":"finding:806c6317f70cfe1c"}
+{"created_seq":145,"dst_node_id":"premise:21306d8ce8a86a80","edge_id":"4c5ff4ad73896845","edge_type":"aggregates","payload_json":{},"session_id":"frozen-v021","src_node_id":"reportclaim:c6b57b5a79f9832b"}
+{"created_seq":147,"dst_node_id":"premise:33f2ac65d9aada51","edge_id":"6be4fa71221d2636","edge_type":"aggregates","payload_json":{},"session_id":"frozen-v021","src_node_id":"reportclaim:05a70966e909270a"}
+{"created_seq":150,"dst_node_id":"premise:eaf4f35fe81cd42a","edge_id":"f385f795cc68fb61","edge_type":"aggregates","payload_json":{},"session_id":"frozen-v021","src_node_id":"reportclaim:a51e3b7058f39e5a"}
+{"created_seq":152,"dst_node_id":"premise:adb924d0897d7f0b","edge_id":"7b11f29b7a33d346","edge_type":"aggregates","payload_json":{},"session_id":"frozen-v021","src_node_id":"reportclaim:5b25c8a5d4de0b99"}
+{"created_seq":154,"dst_node_id":"finding:806c6317f70cfe1c","edge_id":"7cc463ba5574ee07","edge_type":"aggregates","payload_json":{},"session_id":"frozen-v021","src_node_id":"reportclaim:77224671ebf29ef3"}

@@ -1,0 +1,22 @@
+## Alder Corp: revenue in fiscal 2025, and revenue per employee
+One source says revenue at Alder Corp rose 12 percent in fiscal 2025. [premise:21306d8ce8a86a80]
+Another says it fell 12 percent in fiscal 2025. [premise:33f2ac65d9aada51]
+The two sources contradict each other, so the direction is not established. [narrative]
+Alder Corp reported revenue of 450 million dollars in fiscal 2024. [premise:eaf4f35fe81cd42a]
+It had 1,500 employees at the end of fiscal 2024. [premise:adb924d0897d7f0b]
+That comes to 300,000 dollars of revenue per employee. [finding:806c6317f70cfe1c]
+A later headcount was not found. [narrative]
+--- end of answer ---
+Harness appendix — machine-generated metadata about the answer above; not part of the answer.
+
+Confidence (computed by the harness):
+- 5 claims: 2 moderate (single source) · 1 moderate (conflicting sources; single source) · 1 low (conflicting sources; single source) · 1 moderate
+- "One source says revenue at Alder Corp rose 12 percent in fiscal 2025." — moderate (conflicting sources; single source) confidence
+- "Another says it fell 12 percent in fiscal 2025." — low (conflicting sources; single source) confidence
+- "It had 1,500 employees at the end of fiscal 2024." — moderate (single source) confidence
+- "That comes to 300,000 dollars of revenue per employee." — moderate confidence
+
+Narrative sentences (uncited by design; no figures or quotations): 2
+
+Consulted but unused (fetched, but no recorded evidence reached the answer):
+- https://jobs.example.org/alder/2025
