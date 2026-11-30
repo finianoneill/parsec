@@ -97,3 +97,15 @@ def test_an_abstention_is_a_final_answer_line_with_no_value_to_return():
     assert segments[0].final_answer and segments[0].narrative
     assert short.is_abstention(short.value_of(segments[0].text))
     assert final_answer_of(CitationCheck(segments=segments)) is None
+
+
+def test_unknown_is_never_a_value_even_when_a_cited_premise_contains_the_word():
+    """A premise saying "The author is unknown." would let the word pass
+    containment. It is still the writer declining, not a verified answer."""
+    from parsec.loop.citations import CitationCheck
+
+    segments = segment_answer(
+        "FINAL ANSWER: unknown [premise:aaaaaaaaaaaaaaaa]", final_answer_line=True
+    )
+    assert segments[0].final_answer and segments[0].refs
+    assert final_answer_of(CitationCheck(segments=segments)) is None

@@ -12,10 +12,10 @@
   number in the value is in what it cites, and so is every word. All of the
   words, not most of them, so "Eliud Kiptum" is refused on evidence about Eliud
   Kipchoge while "Kipchoge, Eliud" is accepted. A line that fails goes back to
-  the writer once with the other citation problems. If it still fails, or the
-  writer says the evidence does not establish an answer
-  (`FINAL ANSWER: unknown [narrative]`), `final_answer` is empty and the run
-  ends `partial`.
+  the writer once with the other citation problems. If it still fails,
+  `final_answer` is empty and the run ends `partial`. The writer can also
+  decline with `FINAL ANSWER: unknown [narrative]`: nothing is sent back or
+  marked, and the run likewise ends `partial` with no final answer.
 
   "yes" and "no" appear in no evidence text, so they are accepted on a valid
   citation alone and reported as `cited-only` (`final_answer_support` in

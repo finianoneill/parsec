@@ -255,13 +255,16 @@ def _check_final_answer(
     result: CitationCheck, index: int, seg: Segment, known: dict[str, str]
 ) -> None:
     value = short.value_of(seg.text)
+    if short.is_abstention(value):
+        # Nothing to check and nothing to repair, cited or not: "unknown" is
+        # the writer declining to answer, and final_answer_of returns no value.
+        return
     if not seg.refs:
-        if not short.is_abstention(value):
-            result.fail(
-                index,
-                f"final answer {value[:120]!r} cites nothing: cite the premise or finding "
-                f"that states it, or write '{short.PREFIX} {short.ABSTAIN} [narrative]'",
-            )
+        result.fail(
+            index,
+            f"final answer {value[:120]!r} cites nothing: cite the premise or finding "
+            f"that states it, or write '{short.PREFIX} {short.ABSTAIN} [narrative]'",
+        )
         return
     unknown = [ref for ref in seg.refs if ref not in known]
     for ref in unknown:
@@ -278,9 +281,12 @@ def final_answer_of(check: CitationCheck) -> short.FinalAnswer | None:
     is no such line, it failed its check, or the writer abstained."""
     for index, seg in enumerate(check.segments):
         if seg.final_answer:
-            if index in check.failing or not seg.refs:
-                return None
             value = short.value_of(seg.text)
+            # "unknown" is never a value, even cited to a premise that
+            # contains the word: the prompt reserves it for declining, and a
+            # declined answer must not come back as a verified one.
+            if index in check.failing or not seg.refs or short.is_abstention(value):
+                return None
             return short.FinalAnswer(value, short.support_of(value))
     return None
 

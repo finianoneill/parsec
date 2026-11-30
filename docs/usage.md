@@ -54,7 +54,9 @@ The writer still writes a (brief) report, and ends it with a line of the form `F
 - every number in the value appears, by value, in what it cites (`1500` matches `1,500`);
 - every word in the value appears in what it cites. Order, case and punctuation are ignored, so `Kipchoge, Eliud` is accepted on evidence that says "Eliud Kipchoge"; a value that shares only some of its words with the evidence is refused.
 
-A line that fails is sent back to the writer once, along with any other citation problems. If it fails again, the report ships with that line marked `[unverified]`, `final_answer` is empty and the run ends `partial` (exit 3). The same happens when the writer declines to answer with `FINAL ANSWER: unknown [narrative]`: parsec does not guess.
+A line that fails is sent back to the writer once, along with any other citation problems. If it fails again, the report ships with that line marked `[unverified]`, `final_answer` is empty and the run ends `partial` (exit 3).
+
+The writer can also decline to answer with `FINAL ANSWER: unknown [narrative]` when the evidence does not establish one. That is not a failed check: nothing is sent back for repair and no line is marked `[unverified]`. The run still returns an empty `final_answer` and ends `partial` (exit 3), because parsec does not guess. `unknown` is reserved for this and is never returned as a value.
 
 `yes` and `no` cannot be matched against evidence text. They are accepted when the line carries a valid citation, and `final_answer_support` is `cited-only` instead of `verified` so you can tell the two apart.
 

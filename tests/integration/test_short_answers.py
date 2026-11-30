@@ -202,6 +202,16 @@ def test_the_writer_can_say_the_evidence_does_not_establish_an_answer(ask):  # n
     assert UNVERIFIED_TAG not in result["answer"]
 
 
+def test_a_cited_unknown_is_still_an_abstention(ask):  # noqa: F811
+    """Citing a premise does not turn "unknown" into an answer, and it is
+    not sent back for repair as a value the evidence fails to contain."""
+    run, script = _run(ask, say(f"{HOLDER}\nFINAL ANSWER: unknown [{P_RECORD}]"))
+    result = run["result"]
+    assert result["final_answer"] == "" and result["final_answer_support"] is None
+    assert result["unresolved"] == [] and result["status"] == "partial"
+    assert _writer_calls(script) == 1
+
+
 def test_a_short_answer_with_no_final_line_is_sent_back(ask):  # noqa: F811
     run, script = _run(ask, say(HOLDER), hours("FINAL ANSWER: 17 [{f}]"))
     assert run["result"]["final_answer"] == "17" and run["result"]["status"] == "done"

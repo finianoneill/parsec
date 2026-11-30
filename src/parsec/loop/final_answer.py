@@ -23,9 +23,14 @@ accepted on a valid citation alone and reported as `cited-only`, so a
 reader can tell a checked value from one that is merely attributed.
 
 A line that fails goes back to the writer with the rest of the citation
-problems. If it still fails, or the writer says the evidence does not
-establish an answer (`FINAL ANSWER: unknown [narrative]`), there is no
-final answer and the run is `partial`. The harness never guesses one.
+problems. If it still fails there is no final answer and the run is
+`partial`. The harness never guesses one.
+
+The writer can also decline: `FINAL ANSWER: unknown [narrative]`. That is
+not a failure — nothing is sent back and nothing is marked — but it is not
+an answer either, so the run is `partial`. "unknown" is reserved for this:
+it is never returned as a value, even on a line that cites a premise
+containing the word.
 """
 
 from __future__ import annotations
