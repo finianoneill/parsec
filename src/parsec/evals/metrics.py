@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from parsec.evals.case import EvalCase
+from parsec.evals.exact_match import exact_match
 from parsec.evals.judge import judge_synthesis
 from parsec.evals.scoring import (
     score_citation_faithfulness,
@@ -61,6 +62,9 @@ class MetricContext:
     status: str = "done"
     answer: str | None = None
     support_checker: SupportChecker = field(default_factory=MechanicalSupportChecker)
+    # The run's checked short answer ("" when it produced none it could
+    # stand behind); recorded on the session's answer_emitted event.
+    final_answer: str = ""
 
 
 @dataclass
@@ -244,6 +248,28 @@ class ClaimSupport:
         for d in details:
             grades[d.grade] = grades.get(d.grade, 0) + 1
         return MetricResult(self.name, self.tier, value, {"claim_support_grades": grades})
+
+
+@register
+class ExactMatch:
+    """A short-answer case's final answer against its gold, by GAIA's
+    published rules. 1 or 0; not applicable to a case with no gold answer.
+    A run that produced no final answer scores 0: an answer the harness
+    would not stand behind is not a match."""
+
+    name = "exact_match"
+    tier: Tier = "mechanical"
+    direction: Direction = "higher"
+
+    async def score(self, ctx: MetricContext) -> MetricResult:
+        expected = ctx.case.expected_answer
+        if expected is None:
+            return MetricResult(self.name, self.tier, None)
+        matched = bool(ctx.final_answer) and exact_match(ctx.final_answer, expected)
+        return MetricResult(
+            self.name, self.tier, 1.0 if matched else 0.0,
+            {"final_answer": ctx.final_answer, "expected_answer": expected},
+        )
 
 
 class SynthesisJudge:

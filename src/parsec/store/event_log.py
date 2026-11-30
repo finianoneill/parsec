@@ -184,6 +184,7 @@ def _strip_volatile(event_type: EventType, payload: dict) -> dict | None:
             # (and replay pins them to the recording's era anyway).
             config.pop("halt_keeps_draft", None)
             config.pop("structure_lines_narrative", None)
+            config.pop("answer_format", None)  # its effects are the prompt and answer bytes
             config.pop("parsec_version", None)
             # Behaviour versions: absent from pre-registry recordings, whose
             # replay still carries the (legacy) defaults — and replay copies

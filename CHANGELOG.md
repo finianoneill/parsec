@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Short answers.** `parsec ask --answer-format short` is for a question whose
+  answer is one value. The writer ends its report with a line
+  `FINAL ANSWER: <value> [finding:…]`, and the harness returns the value on its
+  own — `final_answer` in `--json`, the last line on a terminal — only if the
+  line stands up: it cites a premise or finding recorded in the session, every
+  number in the value is in what it cites, and so is every word. All of the
+  words, not most of them, so "Eliud Kiptum" is refused on evidence about Eliud
+  Kipchoge while "Kipchoge, Eliud" is accepted. A line that fails goes back to
+  the writer once with the other citation problems. If it still fails,
+  `final_answer` is empty and the run ends `partial`. The writer can also
+  decline with `FINAL ANSWER: unknown [narrative]`: nothing is sent back or
+  marked, and the run likewise ends `partial` with no final answer.
+
+  "yes" and "no" appear in no evidence text, so they are accepted on a valid
+  citation alone and reported as `cited-only` (`final_answer_support` in
+  `--json`).
+
+  The default format, `report`, sends the same prompt bytes as before; sessions
+  recorded earlier replay unchanged.
+- **Eval cases can carry a gold short answer** (`expected_answer` in
+  `case.json`). Such a case runs with the short answer format and is scored by
+  a new mechanical metric, `exact_match`: a port of the GAIA benchmark's
+  published scorer (number, list and string comparisons), 1 or 0. A run with
+  no final answer scores 0. Results files gain the `exact_match` axis; it is
+  empty for cases without a gold answer.
+
 ## 0.2.1 — 2026-11-29
 
 ### Fixed

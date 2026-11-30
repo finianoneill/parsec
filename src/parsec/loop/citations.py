@@ -16,6 +16,10 @@ sentence may carry neither, and a heading may only use figures that appear
 in evidence cited somewhere in the answer. Sentences that still fail after
 the repair round are marked inline by mark_unverified(). With it off, this
 module behaves exactly as it did for recordings that predate the check.
+
+With `final_answer` on (answer_format "short") the answer's last line is a
+FINAL ANSWER line: one segment, never sentence-split, checked by
+loop.final_answer on top of the sentence check.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ import re
 from dataclasses import dataclass, field
 
 from parsec.ids import NODE_REF_RE
+from parsec.loop import final_answer as short
 from parsec.store.dag import DagStore
 from parsec.verify.computations import evidence_text
 from parsec.verify.containment import check_sentence, has_checkable_content
@@ -65,6 +70,8 @@ class Segment:
     line: int = -1
     start: int = 0
     end: int = 0
+    # The answer's closing FINAL ANSWER line (answer_format "short").
+    final_answer: bool = False
 
 
 @dataclass
@@ -99,16 +106,33 @@ def _clean(raw: str, strip_unverified: bool = False) -> str:
 
 
 def segment_answer(
-    answer: str, structure_lines_narrative: bool = False, keep_structure: bool = False
+    answer: str,
+    structure_lines_narrative: bool = False,
+    keep_structure: bool = False,
+    final_answer_line: bool = False,
 ) -> list[Segment]:
     """Split an answer into sentence segments. keep_structure additionally
     returns heading/rule lines as `structure` segments (they are otherwise
-    dropped when structure_lines_narrative is set)."""
+    dropped when structure_lines_narrative is set). final_answer_line keeps
+    a closing FINAL ANSWER line whole: its value is not prose, and "St.
+    Petersburg" must not be split in two."""
     segments: list[Segment] = []
-    for line_no, original in enumerate(answer.splitlines()):
+    lines = answer.splitlines()
+    last = max((i for i, text in enumerate(lines) if text.strip()), default=-1)
+    for line_no, original in enumerate(lines):
         lead = len(original) - len(original.lstrip())
         line = original.strip()
         if not line:
+            continue
+        if final_answer_line and line_no == last and short.is_final_answer_line(line):
+            refs = [m.group(0) for m in NODE_REF_RE.finditer(line)]
+            segments.append(
+                Segment(
+                    text=_clean(line, strip_unverified=True), refs=refs,
+                    narrative=not refs, final_answer=True,
+                    line=line_no, start=lead, end=lead + len(line),
+                )
+            )
             continue
         if (
             structure_lines_narrative
@@ -163,9 +187,13 @@ def check_citations(
     dag: DagStore,
     structure_lines_narrative: bool = False,
     sentence_check: bool = False,
+    final_answer: bool = False,
 ) -> CitationCheck:
     result = CitationCheck(
-        segments=segment_answer(answer, structure_lines_narrative, keep_structure=sentence_check)
+        segments=segment_answer(
+            answer, structure_lines_narrative, keep_structure=sentence_check,
+            final_answer_line=final_answer,
+        )
     )
     known: dict[str, str] = {}
     for tier in (1, 2):
@@ -188,7 +216,12 @@ def check_citations(
     cited_anywhere = [
         known[ref] for seg in result.segments for ref in seg.refs if ref in known
     ]
+    if final_answer and not any(seg.final_answer for seg in result.segments):
+        result.problems.append(short.MISSING)
     for index, seg in enumerate(result.segments):
+        if seg.final_answer:
+            _check_final_answer(result, index, seg, known)
+            continue
         if seg.structure:
             for problem in check_sentence(seg.text, cited_anywhere):
                 result.fail(index, f"heading {seg.text[:120]!r}: {problem} anywhere in the answer")
@@ -216,6 +249,46 @@ def check_citations(
                         f"sentence {seg.text[:120]!r}: {problem} ({', '.join(seg.refs)})",
                     )
     return result
+
+
+def _check_final_answer(
+    result: CitationCheck, index: int, seg: Segment, known: dict[str, str]
+) -> None:
+    value = short.value_of(seg.text)
+    if short.is_abstention(value):
+        # Nothing to check and nothing to repair, cited or not: "unknown" is
+        # the writer declining to answer, and final_answer_of returns no value.
+        return
+    if not seg.refs:
+        result.fail(
+            index,
+            f"final answer {value[:120]!r} cites nothing: cite the premise or finding "
+            f"that states it, or write '{short.PREFIX} {short.ABSTAIN} [narrative]'",
+        )
+        return
+    unknown = [ref for ref in seg.refs if ref not in known]
+    for ref in unknown:
+        result.fail(index, f"unknown premise/finding id (not recorded this session): {ref}")
+    cited = [known[ref] for ref in seg.refs if ref in known]
+    if not cited:
+        return
+    for problem in short.check_value(value, cited):
+        result.fail(index, f"final answer {value[:120]!r}: {problem} ({', '.join(seg.refs)})")
+
+
+def final_answer_of(check: CitationCheck) -> short.FinalAnswer | None:
+    """The value of a checked answer's FINAL ANSWER line, or None when there
+    is no such line, it failed its check, or the writer abstained."""
+    for index, seg in enumerate(check.segments):
+        if seg.final_answer:
+            value = short.value_of(seg.text)
+            # "unknown" is never a value, even cited to a premise that
+            # contains the word: the prompt reserves it for declining, and a
+            # declined answer must not come back as a verified one.
+            if index in check.failing or not seg.refs or short.is_abstention(value):
+                return None
+            return short.FinalAnswer(value, short.support_of(value))
+    return None
 
 
 def mark_unverified(answer: str, check: CitationCheck) -> str:
@@ -264,6 +337,8 @@ def write_claims(
                 dag.add_node(session_id, "ReportClaim", payload)
             continue
         payload = {"text": seg.text, "refs": seg.refs, "narrative": False}
+        if seg.final_answer:
+            payload["final_answer"] = True
         if sentence_check and index in check.failing:
             payload["unverified"] = True
         claim_id = dag.add_node(session_id, "ReportClaim", payload)

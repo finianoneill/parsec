@@ -269,6 +269,12 @@ class RunConfig(BaseModel):
     #   the answer are structure, never "uncited sentences".
     halt_keeps_draft: bool = True
     structure_lines_narrative: bool = True
+    # G12: "short" has the writer end with a FINAL ANSWER line, which the
+    # harness checks and returns on its own (loop.final_answer). Not a
+    # behaviour version: "report" sends exactly the bytes it always did, so
+    # a recording without the key replays as a report. Stripped from
+    # projections for that reason; its effects are the prompt and answer bytes.
+    answer_format: Literal["report", "short"] = "report"
     # Behaviour versions (see LEGACY_BEHAVIOUR above). Defaults are the legacy
     # values on purpose; new sessions get theirs from new_session_behaviour().
     sentence_check: BehaviourVersion = LEGACY_BEHAVIOUR["sentence_check"]

@@ -197,6 +197,7 @@ async def _run_once(
         budgets=Budgets(max_turns=case.max_turns, max_gap_rounds=case.max_gap_rounds),
         data_dir=data_dir,
         search_fixtures=case_dir / FIXTURES_FILE,
+        answer_format="short" if case.expected_answer is not None else "report",
     )
 
     conn = open_db(data_dir / "parsec.db")
@@ -243,6 +244,7 @@ async def _run_once(
     mctx = MetricContext(
         conn, blobs, event_log, ledger, session_id, case,
         status=result.status, answer=result.answer, support_checker=checker,
+        final_answer=result.final_answer,
     )
     scores = await run_metrics(metrics, mctx)
     trajectory = compute_trajectory(
