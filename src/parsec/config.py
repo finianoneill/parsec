@@ -143,9 +143,8 @@ def effort_limits(effort: str, budgets: Budgets, reserved_turns: int = 2) -> Eff
 # Released so far:
 #   0.1.0  everything in LEGACY_BEHAVIOUR
 #   0.2.0  sentence_check 1, claim_credence 2, derivations 2, recency 2
-# In development for 0.2.1 (recorded as "<n>-dev" until it ships):
-#   claim_credence 3, run_status 1, subagent_submit 1, compute_step 1
-# The prompt and schema bytes of both are pinned in
+#   0.2.1  claim_credence 3, run_status 1, subagent_submit 1, compute_step 1
+# The prompt and schema bytes of each are pinned in
 # tests/unit/test_prompt_golden.py, and recordings made by each are replayed
 # on every run (tests/fixtures/recordings/).
 BehaviourVersion = int | str
@@ -170,18 +169,18 @@ CURRENT_BEHAVIOUR: dict[str, BehaviourVersion] = {
     # corroboration from citing more refs); intake dedup respects word order.
     # 3: intake merges two premises only when their content words are
     # identical — one changed word is a different fact (verify.propositions).
-    "claim_credence": "3-dev",
+    "claim_credence": 3,
     # 1: a run is `done` only if every planned subquestion ended answered
     # (loop.status); before, a run with nothing answered could report done.
-    "run_status": "1-dev",
+    "run_status": 1,
     # 1: a subagent's last turn is reserved for submit_report (pinned
     # tool_choice, a warning the turn before), a forced report keeps what is
     # valid in it, and a partial coverage row records why (loop.turns).
-    "subagent_submit": "1-dev",
+    "subagent_submit": 1,
     # 1: between research and the writer, one orchestrator call may derive
     # figures from premises recorded under any subquestion, as chains the
     # harness recomputes (loop.compute); one turn is reserved for it.
-    "compute_step": "1-dev",
+    "compute_step": 1,
     # 2: premises are verbatim (no transform_note); a derived figure is a
     # `computes` finding the harness recomputes; a finding's numbers must
     # come from its premises.

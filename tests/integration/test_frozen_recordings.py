@@ -2,7 +2,7 @@
 
 Each directory under tests/fixtures/recordings/ holds sessions recorded by a
 past release and exported as a text corpus: four by the code at commit
-366f1f6 (0.1.0, before the remediation work) and one by 0.2.0. Replaying
+366f1f6 (0.1.0, before the remediation work), one by 0.2.0 and one by 0.2.1. Replaying
 them here is the oracle for "we did not break old recordings": the answer
 bytes and the per-stream event projection must both match what that
 release produced.
@@ -59,7 +59,7 @@ V0_1_0 = [name for name in NAMES if _meta(name)["parsec_version"] == "0.1.0"]
 
 
 def test_the_expected_recordings_are_present():
-    assert NAMES == ["demo", "full", "parallel", "refresh", "v020"]
+    assert NAMES == ["demo", "full", "parallel", "refresh", "v020", "v021"]
     assert V0_1_0 == ["demo", "full", "parallel", "refresh"]
 
 
@@ -185,16 +185,19 @@ def test_rescoring_an_old_recording_reports_its_transform_note_as_unverified(res
     assert "transform note" in derivations[0]["detail"] and "'13.6'" in derivations[0]["detail"]
 
 
-def test_the_0_2_0_recording_carries_its_releases_behaviour_versions(restore):
-    """Recorded by 0.2.0 with released (integer) versions — never -dev ones,
-    which carry no replay guarantee."""
-    data_dir = restore("v020")
+@pytest.mark.parametrize(("name", "release"), [("v020", "0.2.0"), ("v021", "0.2.1")])
+def test_a_release_recording_carries_its_releases_behaviour_versions(name, release, restore):
+    """Recorded by that release with released (integer) versions — never
+    -dev ones, which carry no replay guarantee."""
+    data_dir = restore(name)
     conn = open_db(data_dir / "parsec.db")
     stored = json.loads(
-        conn.execute("SELECT config_json FROM sessions WHERE session_id='frozen-v020'").fetchone()[0]
+        conn.execute(
+            "SELECT config_json FROM sessions WHERE session_id=?", (f"frozen-{name}",)
+        ).fetchone()[0]
     )
-    meta = _meta("v020")
-    assert stored["parsec_version"] == "0.2.0" == meta["parsec_version"]
+    meta = _meta(name)
+    assert stored["parsec_version"] == release == meta["parsec_version"]
     assert {key: stored[key] for key in meta["behaviour"]} == meta["behaviour"]
     assert all(isinstance(value, int) for value in meta["behaviour"].values())
     assert stored["as_of_ts"]
@@ -231,4 +234,63 @@ def test_the_0_2_0_recording_covers_what_0_2_0_added(restore):
     assert {"observed_at": "2019-01-01/2019-12-31", "date_source": "as_of"} in dated
     # and it passes verification under the checks it was recorded with
     report = verify_session(conn, blobs, "frozen-v020", sentence_check=True, derivations=2, recency=2)
+    assert report.ok, [f"{v.check}: {v.detail}" for v in report.violations]
+
+
+def test_the_0_2_1_recording_covers_what_0_2_1_added(restore):
+    data_dir = restore("v021")
+    conn = open_db(data_dir / "parsec.db")
+    blobs = BlobStore(data_dir / "blobs")
+
+    def events(event_type: str, stream: str | None = None) -> list[dict]:
+        clause = "AND stream_id=?" if stream else ""
+        args = (event_type, stream) if stream else (event_type,)
+        return [
+            json.loads(r[0])
+            for r in conn.execute(
+                f"SELECT payload_json FROM events WHERE event_type=? {clause} ORDER BY idx", args
+            )
+        ]
+
+    def nodes(tier: int) -> list[dict]:
+        return [
+            json.loads(r[0])
+            for r in conn.execute("SELECT payload_json FROM nodes WHERE tier=? ORDER BY node_id", (tier,))
+        ]
+
+    # claim_credence 3: "rose" and "fell" are two premises, with a declared
+    # conflict between them
+    directions = sorted(
+        p["text"].split()[4] for p in nodes(1) if p["text"].startswith("Revenue at Alder Corp")
+    )
+    assert directions == ["fell", "rose"]
+    edges = dict(conn.execute("SELECT edge_type, COUNT(*) FROM edges GROUP BY edge_type").fetchall())
+    assert edges["contradicts"] == 1
+
+    # subagent_submit 1: sq-3 spent its whole cap, its last turn was the
+    # forced report, and the report kept one finding and dropped the other
+    assert len(events("llm_request", "sq-3")) == 5
+    reports = {e["sq_id"]: e for e in events("subagent_completed")}
+    assert [sq for sq, e in reports.items() if e.get("forced")] == ["sq-3"]
+    assert len(reports["sq-3"]["findings"]) == 1 and len(reports["sq-3"]["dropped"]) == 1
+
+    # compute_step 1: a wrong chain sent back once, then verified — over
+    # premises recorded under two different subquestions
+    checked = events("computations_checked")
+    assert [(len(c["accepted"]), len(c["rejected"])) for c in checked] == [(0, 1), (1, 0)]
+    assert "the chain computes 300000" in checked[0]["rejected"][0]["problems"][0]
+    computed = [f for f in nodes(2) if f["edge_type"] == "computes"]
+    assert [(f["status"], f["operation"]["output"]) for f in computed] == [("verified", "300000")]
+    assert set(computed[0]["premise_ids"]) == set(
+        reports["sq-2"]["premises"] + reports["sq-3"]["premises"]
+    )
+    # orchestrator: decomposer, two compute rounds, one writer draft (no repair)
+    assert len(events("llm_request", "orchestrator")) == 4
+
+    # run_status 1: the report is clean, and the run is partial on sq-3 alone
+    coverage = dict(conn.execute("SELECT sq_id, status FROM coverage").fetchall())
+    assert coverage == {"sq-1": "answered", "sq-2": "answered", "sq-3": "partial"}
+    status = conn.execute("SELECT status FROM sessions WHERE session_id='frozen-v021'").fetchone()[0]
+    assert status == "partial"
+    report = verify_session(conn, blobs, "frozen-v021", sentence_check=True, derivations=2, recency=2)
     assert report.ok, [f"{v.check}: {v.detail}" for v in report.violations]

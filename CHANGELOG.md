@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 — unreleased
+## 0.2.1 — 2026-11-29
 
 ### Fixed
 
@@ -63,6 +63,8 @@
   an earlier step's result or a power-of-ten scale, with results carried
   exactly and rounded only by a `round` step. `parsec verify` recomputes a
   stored chain from the stored premises.
+- A frozen recording made by 0.2.1, replayed on every run beside the earlier
+  ones, and golden hashes of this release's prompt and tool-schema bytes.
 
 ## 0.2.0 — the correctness release
 
@@ -81,8 +83,9 @@ byte-identically and are verified under the rules they were recorded with.
 - **Claims scored above their evidence.** Citing two premises from one span, or
   a finding beside its own parent, was counted as independent corroboration
   (0.60 scored 0.84; 0.38 scored 0.938). A claim is now exactly as credible as
-  the weakest distinct fact it cites. Intake no longer merges premises that
-  differ only in word order. (`claim_credence` 2)
+  the weakest distinct fact it cites. Intake no longer merges short premises
+  that differ only in word order; longer ones, and premises one word apart,
+  were still merged until 0.2.1. (`claim_credence` 2)
 - **Any `transform_note` exempted every number in a premise.** Premises are now
   verbatim. A derived figure is a `computes` finding — convert, sum, diff,
   ratio, percent change, round — recomputed by the harness in exact decimal

@@ -7,8 +7,11 @@ One set of hashes per release:
   0.1.0  LEGACY_BEHAVIOUR — computed at 366f1f6, the commit the remediation's
          first frozen recordings come from
   0.2.0  sentence_check 1, claim_credence 2, derivations 2, recency 2
+  0.2.1  claim_credence 3, run_status 1, subagent_submit 1, compute_step 1
+         on top of 0.2.0: the reserved-turn rule and its two nudges, and
+         the compute step's prompt, schema and requests
 
-Neither set may ever change. A new release adds a set; it does not edit one.
+No set may ever change. A new release adds a set; it does not edit one.
 
 If this test fails you have done one of two things:
   - edited frozen prompt text or a frozen wire model in place. Revert it; add
@@ -28,8 +31,8 @@ import pytest
 
 from parsec import __version__
 from parsec.canonical import hash_obj, sha256_hex
-from parsec.config import CURRENT_BEHAVIOUR, LEGACY_BEHAVIOUR, RunConfig
-from parsec.loop import prompts
+from parsec.config import CURRENT_BEHAVIOUR, LEGACY_BEHAVIOUR, RunConfig, behaviour_level
+from parsec.loop import prompts, turns
 from parsec.tools.base import ToolRegistry
 from parsec.tools.fetch import FetchTool
 from parsec.tools.record_premises import RecordPremisesTool
@@ -37,6 +40,7 @@ from parsec.tools.search_broad import SearchBroadTool
 from parsec.tools.search_within import SearchWithinTool
 
 V0_2_0 = {"sentence_check": 1, "claim_credence": 2, "derivations": 2, "recency": 2}
+V0_2_1 = {**V0_2_0, "claim_credence": 3, "run_status": 1, "subagent_submit": 1, "compute_step": 1}
 # Prompts at recency >= 2 carry the session's reference date; pin one.
 AS_OF = "2026-11-25T12:00:00.000+00:00"
 
@@ -52,6 +56,36 @@ GOLDEN_V0_2_0: dict[str, str] = {
     "req:writer:full": "1348dc5e2e3d0649",
     "req:writer:system": "2d17ee51ec247043",
     "subagent_system": "bc597ff611acfaa5",
+    "submit_report": "12d88f46b09b99cc",
+    "submit_subquestions": "8ffd64bbb2415888",
+    "tool:fetch": "9ca6d9c60a91bc43",
+    "tool:record_premises": "0ab8a313710c45c1",
+    "tool:search_broad": "77b5492688f3dc8d",
+    "tool:search_within": "0fde9a7a021cd3b9",
+    "writer_system": "d1c594d98e697d11",
+}
+
+# Differs from 0.2.0 in the subagent prompt (the reserved-turn rule) and in
+# what is new: the two reserved-turn nudges and everything the compute step
+# sends. The rest is 0.2.0's bytes, pinned again under this release's versions.
+GOLDEN_V0_2_1: dict[str, str] = {
+    "FINAL_SUBMIT_NUDGE": "83d2abd27740ee07",
+    "FINAL_TURN_NUDGE": "b98d0579a1c0e7e5",
+    "SUBMIT_WARNING_NUDGE": "ec359512af8ec6da",
+    "TRUNCATED_NUDGE": "09bd74cad4b5ff0e",
+    "compute_system": "40c332dde678f747",
+    "decomposer_system": "c040c4ee84f4e973",
+    "repair_template": "73b4348767811b56",
+    "req:compute:full": "bb35d3b6c5e31556",
+    "req:compute:system": "14a5f6a5fe2e97cc",
+    "req:decomposer:full": "b8a1fa5a084f6839",
+    "req:decomposer:system": "5ec416a4d4d8e570",
+    "req:subagent:full": "bcd27e4d6efa1bcd",
+    "req:subagent:system": "f4186da8656747c5",
+    "req:writer:full": "1348dc5e2e3d0649",
+    "req:writer:system": "2d17ee51ec247043",
+    "subagent_system": "b756a0da70bea526",
+    "submit_computations": "bd020be494494c55",
     "submit_report": "12d88f46b09b99cc",
     "submit_subquestions": "8ffd64bbb2415888",
     "tool:fetch": "9ca6d9c60a91bc43",
@@ -116,6 +150,15 @@ def _actual(behaviour: dict) -> dict[str, str]:
     }
     for schema in _tool_schemas(config):
         out[f"tool:{schema['name']}"] = hash_obj(schema)
+    # Pieces a release added: pinned from the release that first sends them.
+    reserved_turn = behaviour_level(config.subagent_submit) >= 1
+    compute_step = behaviour_level(config.compute_step) >= 1
+    if reserved_turn:
+        out["SUBMIT_WARNING_NUDGE"] = sha256_hex(turns.SUBMIT_WARNING_NUDGE)
+        out["FINAL_SUBMIT_NUDGE"] = sha256_hex(turns.FINAL_SUBMIT_NUDGE)
+    if compute_step:
+        out["compute_system"] = sha256_hex(prompts.COMPUTE_SYSTEM)
+        out["submit_computations"] = hash_obj(prompts.submit_computations_schema())
     for strategy in ("system", "full"):
         cfg = _config(behaviour, strategy)
         messages = [{"role": "user", "content": "hello"}]
@@ -124,12 +167,18 @@ def _actual(behaviour: dict) -> dict[str, str]:
             "subagent": prompts.build_subagent_request(cfg, _tool_schemas(cfg), list(messages)),
             "writer": prompts.build_writer_request(cfg, list(messages)),
         }
+        if compute_step:
+            requests["compute"] = prompts.build_compute_request(cfg, list(messages))
         for phase, request in requests.items():
             out[f"req:{phase}:{strategy}"] = request.prompt_hash
     return {key: value[:16] for key, value in out.items()}
 
 
-RELEASES = {"0.1.0": (LEGACY_BEHAVIOUR, GOLDEN), "0.2.0": (V0_2_0, GOLDEN_V0_2_0)}
+RELEASES = {
+    "0.1.0": (LEGACY_BEHAVIOUR, GOLDEN),
+    "0.2.0": (V0_2_0, GOLDEN_V0_2_0),
+    "0.2.1": (V0_2_1, GOLDEN_V0_2_1),
+}
 
 
 @pytest.mark.parametrize(
@@ -149,7 +198,7 @@ def test_every_prompt_piece_is_pinned(release):
     assert set(_actual(behaviour)) == set(golden)
 
 
-NEWEST_RELEASE = "0.2.0"
+NEWEST_RELEASE = "0.2.1"
 
 
 def unpinned_behaviour(current: dict, version: str, pinned: dict) -> list[str]:

@@ -1,0 +1,3 @@
+{"created_seq":8,"question":"did revenue at alder corp rise or fall in fiscal 2025","reason":null,"session_id":"frozen-v021","sq_id":"sq-1","status":"answered","updated_seq":48}
+{"created_seq":9,"question":"what revenue did alder corp report in fiscal 2024","reason":null,"session_id":"frozen-v021","sq_id":"sq-2","status":"answered","updated_seq":75}
+{"created_seq":10,"question":"how many employees did alder corp have in fiscal 2024 and 2025","reason":"subagent turn cap (5) reached; submitted what it had: no source found for Alder Corp's fiscal 2025 headcount; findings[1] dropped: cites premise:eaf4f35fe81cd42a, not recorded in this subquestion","session_id":"frozen-v021","sq_id":"sq-3","status":"partial","updated_seq":120}

@@ -1,0 +1,21 @@
+{
+  "parsec_version": "0.2.1",
+  "behaviour": {
+    "sentence_check": 1,
+    "claim_credence": 3,
+    "derivations": 2,
+    "recency": 2,
+    "run_status": 1,
+    "subagent_submit": 1,
+    "compute_step": 1
+  },
+  "sessions": [
+    "frozen-v021"
+  ],
+  "status": {
+    "frozen-v021": "partial"
+  },
+  "aux": {
+    "queries.json": "queries.json"
+  }
+}
