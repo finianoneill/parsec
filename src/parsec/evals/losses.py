@@ -50,6 +50,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
+from parsec.config import CURRENT_BEHAVIOUR, behaviour_level
 from parsec.evals.case import EvalCase
 from parsec.evals.metrics import MetricContext
 from parsec.evals.scoring import claim_texts, matches_any
@@ -484,7 +485,9 @@ def diagnose_losses(ctx: MetricContext, error: str | None = None) -> list[Loss]:
 
     # Claims: structural violations, unsupported claims, citations left unresolved.
     if graph.claims:
-        report = verify_session(conn, ctx.blobs, sid)
+        report = verify_session(
+            conn, ctx.blobs, sid, quantities=behaviour_level(CURRENT_BEHAVIOUR["quantities"])
+        )
         claim_ids = set(graph.claims)
         checks: dict[str, set[str]] = {}
         for v in report.violations:

@@ -896,6 +896,7 @@ def cmd_verify(args) -> int:
         sentence_check=behaviour_level(behaviour["sentence_check"]) >= 1,
         derivations=behaviour_level(behaviour["derivations"]),
         recency=behaviour_level(behaviour["recency"]),
+        quantities=behaviour_level(behaviour["quantities"]),
     )
     credence = compute_credences(
         conn,

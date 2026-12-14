@@ -35,7 +35,7 @@ from parsec.tools.search_within import VISIBILITY_RULE, visible_documents
 from parsec.verify.containment import (
     check_containment,
     check_premise_verbatim,
-    extract_numbers,
+    number_set,
 )
 from parsec.verify.dating import (
     DATE_SOURCE_AS_OF,
@@ -162,7 +162,9 @@ class RecordPremisesTool:
             self._nli_name = name
         return self._nli
 
-    def _session_premises(self, sid: str) -> tuple[list[dict], dict[str, str], dict[str, set[str]]]:
+    def _session_premises(
+        self, sid: str, quantities_level: int
+    ) -> tuple[list[dict], dict[str, str], dict[str, set[str]]]:
         """The dedup working set: recorded premises (with token sets), the
         span_id -> SourceSpan node map, and each premise's attached span
         nodes (from extracts edges — the source of truth for corroboration;
@@ -175,7 +177,7 @@ class RecordPremisesTool:
                     "node_id": row["node_id"],
                     "text": payload["text"],
                     "tokens": dup_tokens(payload["text"]),
-                    "numbers": set(extract_numbers(payload["text"])),
+                    "numbers": number_set(payload["text"], quantities_level),
                     "target": payload.get("target_time") or NOW,
                 }
             )
@@ -255,6 +257,7 @@ class RecordPremisesTool:
         span_rows: list,
         span_nodes: dict[str, str],
         attached: dict[str, set[str]],
+        quantities_level: int,
         as_of: str | None = None,
         dated: bool = False,
         blobs: BlobStore | None = None,
@@ -276,7 +279,7 @@ class RecordPremisesTool:
         # The new spans must support the recorded text ON THEIR OWN — spans
         # already attached would satisfy any union check, letting a span
         # that never states the fact ride in as "corroboration".
-        if check_containment(dup["text"], [r["text"] for r in new_rows], None):
+        if check_containment(dup["text"], [r["text"] for r in new_rows], level=quantities_level):
             return 0
         added = 0
         for row in new_rows:
@@ -335,7 +338,8 @@ class RecordPremisesTool:
         checker = self._checker(ctx)
         results: list[dict] = []
         lines: list[str] = []
-        known, span_nodes, attached = self._session_premises(sid)
+        quantities_level = behaviour_level(ctx.config.quantities)
+        known, span_nodes, attached = self._session_premises(sid, quantities_level)
         # Which "same proposition" test intake applies (verify.propositions):
         # 2 adds word order, 3 requires identical content words.
         dedup_level = behaviour_level(ctx.config.claim_credence)
@@ -379,9 +383,11 @@ class RecordPremisesTool:
             span_texts = [r["text"] for r in span_rows]
             transform_note = getattr(draft, "transform_note", None)  # legacy drafts only
             if verbatim:
-                problems += check_premise_verbatim(draft.text, span_texts)
+                problems += check_premise_verbatim(draft.text, span_texts, level=quantities_level)
             else:
-                problems += check_containment(draft.text, span_texts, transform_note)
+                problems += check_containment(
+                    draft.text, span_texts, transform_note, level=quantities_level
+                )
             as_of = getattr(draft, "as_of", None) if dated else None
             if as_of:
                 # Same floor as numbers: a date the model gives must be a
@@ -408,14 +414,16 @@ class RecordPremisesTool:
                     # different premise: evidence for "now" is not evidence
                     # for "in 2019"
                     if (not dated or p["target"] == target)
-                    and near_duplicate(draft.text, tokens, p, level=dedup_level)
+                    and near_duplicate(
+                        draft.text, tokens, p, level=dedup_level, quantities_level=quantities_level
+                    )
                 ),
                 None,
             )
             if dup is not None:
                 added = self._corroborate(
                     sid, dup, span_rows, span_nodes, attached,
-                    as_of=as_of, dated=dated, blobs=ctx.blobs,
+                    quantities_level=quantities_level, as_of=as_of, dated=dated, blobs=ctx.blobs,
                 )
                 results.append({"index": i, "premise_id": dup["node_id"], "duplicate": True})
                 lines.append(
@@ -453,7 +461,7 @@ class RecordPremisesTool:
                     "node_id": premise_id,
                     "text": draft.text,
                     "tokens": tokens,
-                    "numbers": set(extract_numbers(draft.text)),
+                    "numbers": number_set(draft.text, quantities_level),
                     "target": target,
                 }
             )

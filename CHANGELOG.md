@@ -60,6 +60,15 @@
   commit and compares them with both flags. It needs no keys, fails when the
   head run writes no results, and keeps both results files as an artifact.
 
+### Fixed
+
+- **Signed numbers and grouped decimals.** New sessions reject a premise
+  that cites `12,400` for `-12,400` or `3,260.5` for `3,260.9`. Intake keeps
+  opposite changes separate and accepts equivalent values such as
+  `−3,260.50` and `-3260.5`. Replay and verification retain each session’s
+  original rules. Use `parsec verify <session> --rescore-with current` to
+  apply the new checks to older evidence.
+
 ## 0.2.1 — 2026-11-29
 
 ### Fixed

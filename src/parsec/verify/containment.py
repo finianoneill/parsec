@@ -1,8 +1,8 @@
 """Mechanical containment checks (§6 stage 1, exact-match slice).
 
 String-level validation of a premise against its supporting spans:
-numbers must appear exactly (modulo thousands separators) in at least one
-span, quoted phrases must appear verbatim. No model, no judgment — these
+new sessions compare signed numbers by value, while legacy sessions keep
+their original extraction rules. Quoted phrases must appear verbatim. No model, no judgment — these
 run constantly and must be ~free (§8). Prose entailment lives one tier up
 in parsec.verify.nli (M9, advisory per T9) — this exact-match check stays
 the floor. Per the spec, a premise carrying an explicit transformation
@@ -16,6 +16,7 @@ import re
 from decimal import Decimal, InvalidOperation
 
 from parsec.ids import SPAN_ID_RE
+from parsec.verify import quantities
 
 # 100 · 3.14 · 1,600 · 2026
 _NUMBER_RE = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?!\w)")
@@ -32,6 +33,11 @@ def extract_numbers(text: str) -> list[str]:
     return [_normalize_number(m.group(1)) for m in _NUMBER_RE.finditer(text)]
 
 
+def number_set(text: str, level: int = 0) -> set[str]:
+    """Numeric identity for both containment and premise deduplication."""
+    return quantities.canonical_values(text) if level >= 1 else set(extract_numbers(text))
+
+
 def extract_quotes(text: str) -> list[str]:
     return [" ".join((m.group(1) or m.group(2)).split()) for m in _QUOTE_RE.finditer(text)]
 
@@ -40,6 +46,7 @@ def check_containment(
     premise_text: str,
     span_texts: list[str],
     transform_note: str | None = None,
+    level: int = 0,
 ) -> list[str]:
     """Return a list of violations (empty = passes).
 
@@ -49,11 +56,16 @@ def check_containment(
     normalized) in at least one span.
     """
     problems: list[str] = []
-    span_numbers = {n for t in span_texts for n in extract_numbers(t)}
     normalized_spans = [" ".join(t.split()) for t in span_texts]
 
     if transform_note is None:
-        for num in extract_numbers(premise_text):
+        span_numbers = {n for t in span_texts for n in number_set(t, level)}
+        # Old tool messages include repetitions in source order. New sets
+        # need a stable order across processes for replay.
+        numbers = (
+            sorted(number_set(premise_text, level)) if level >= 1 else extract_numbers(premise_text)
+        )
+        for num in numbers:
             if num not in span_numbers:
                 problems.append(
                     f"number {num!r} does not appear in any cited span "
@@ -65,7 +77,9 @@ def check_containment(
     return problems
 
 
-def check_premise_verbatim(premise_text: str, span_texts: list[str]) -> list[str]:
+def check_premise_verbatim(
+    premise_text: str, span_texts: list[str], level: int = 0
+) -> list[str]:
     """derivations >= 2: a premise states only what its spans state. The same
     exact-match test as check_containment with no exemption — and wording
     that sends a derived figure where it now belongs."""
@@ -75,37 +89,15 @@ def check_premise_verbatim(premise_text: str, span_texts: list[str]) -> list[str
             "(a premise states only what its span states; submit a derived figure "
             "as a computes finding in submit_report)",
         )
-        for problem in check_containment(premise_text, span_texts, None)
+        for problem in check_containment(premise_text, span_texts, level=level)
     ]
 
 
 # -- sentence support (WS0) ---------------------------------------------------
 #
-# The premise check above is an exact string match and stays exactly as it
-# is: recordings replay through it. The sentence check is newer and compares
-# numbers by VALUE, so formatting never decides the verdict — "3,260" is
-# "3260" and "3.260" is "3.26", while "32.6" is never "3.26".
-
-# The sentence check has its own extractors. The premise extractors above
-# are frozen (recordings replay through them) and have three blind spots that
-# matter once numbers are compared by value:
-#   - "3,260.5" was read as 3260, so "3,260.9" matched "3,260.5";
-#   - a sign was dropped, so "-5" matched "5";
-#   - quotations under three characters were skipped, so "no" was unchecked.
-_SENTENCE_NUMBER_RE = re.compile(
-    # A leading minus counts as a sign only where it cannot be a hyphen or a
-    # range dash: not after a word character, a digit, a dot or a closing
-    # bracket ("COVID-19", "10-20", "sq-2" keep their unsigned numbers).
-    r"(?<![\w.])(?:(?<![\w.)\]])([-\u2212])(?=\d))?"
-    r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?!\w)"
-)
+# Sentence support retains its WS0 extraction and canonicalization rules.
+# The number and markup patterns are shared with quantity-aware intake.
 _SENTENCE_QUOTE_RE = re.compile(r"\"([^\"]{1,300})\"|“([^”]{1,300})”")
-
-# A list marker or heading rule at the start of a line is layout, not a claim
-# ("1. First point", "- item", "## Title").
-_LEADING_MARKUP_RE = re.compile(r"^\s*(?:#{1,6}\s+|[-*+]\s+|\d{1,3}[.)]\s+)+")
-# Subquestion ids ("sq-2", "sq-gap-1") are addresses, like span ids.
-_SUBQUESTION_ID_RE = re.compile(r"\bsq-(?:gap-|cov-)?\d+\b")
 
 
 def canonical_number(token: str) -> str:
@@ -124,13 +116,14 @@ def canonical_number(token: str) -> str:
 def _number_tokens(text: str) -> list[str]:
     """Number tokens as written (sign included), span ids removed."""
     text = SPAN_ID_RE.sub(" ", text)
-    return [(m.group(1) or "") + m.group(2) for m in _SENTENCE_NUMBER_RE.finditer(text)]
+    return [(m.group(1) or "") + m.group(2) for m in quantities.SIGNED_NUMBER_RE.finditer(text)]
 
 
 def _asserted_number_tokens(sentence: str) -> list[str]:
     """Tokens a reader would take the sentence to be asserting: layout
     markers and subquestion ids are not among them."""
-    return _number_tokens(_SUBQUESTION_ID_RE.sub(" ", _LEADING_MARKUP_RE.sub("", sentence)))
+    text = quantities.LEADING_MARKUP_RE.sub("", sentence)
+    return _number_tokens(quantities.SUBQUESTION_ID_RE.sub(" ", text))
 
 
 def sentence_quotes(text: str) -> list[str]:

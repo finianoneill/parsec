@@ -25,6 +25,7 @@ import json
 import re
 import sqlite3
 
+from parsec.config import CURRENT_BEHAVIOUR, behaviour_level
 from parsec.evals.case import Nugget
 from parsec.store.blobs import BlobStore
 from parsec.verify.structural import verify_session
@@ -62,7 +63,8 @@ def score_citation_faithfulness(
     # Evals grade with today's checks, whatever the session recorded: the
     # sentence check is part of what "faithful" means.
     report = verify_session(
-        conn, blobs, session_id, sentence_check=True, derivations=2, recency=2
+        conn, blobs, session_id, sentence_check=True, derivations=2, recency=2,
+        quantities=behaviour_level(CURRENT_BEHAVIOUR["quantities"]),
     )
     implicated = {v.subject for v in report.violations if v.subject in claims}
     faithful = len(claims) - len(implicated)
