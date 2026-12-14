@@ -39,11 +39,14 @@ import json
 import re
 import shutil
 import sqlite3
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from parsec.canonical import canonical_json, sha256_hex
 from parsec.db.connection import open_db, transaction
+from parsec.store.blobs import BlobStore
+from parsec.store.scope import SESSION_KEYED_TABLES, Closure, session_closure
 
 FORMAT_VERSION = 1
 MANIFEST_FILE = "manifest.json"
@@ -145,14 +148,23 @@ def _blob_files(root: Path) -> list[Path]:
     )
 
 
-def _copy_blobs(src_root: Path, dst_root: Path) -> int:
-    """Copy a blob store, refusing any file whose bytes do not hash to its
-    name or that sits outside the <aa>/<sha> layout."""
+def _copy_blobs(
+    src_root: Path, dst_root: Path, allowed: frozenset[str] | None = None
+) -> int:
+    """Copy a blob store (or a scoped subset of blob SHAs), refusing any file
+    whose bytes do not hash to its name or that sits outside the <aa>/<sha>
+    layout."""
     count = 0
-    for path in _blob_files(src_root):
+    if allowed is None:
+        paths = _blob_files(src_root)
+    else:
+        paths = [src_root / sha[:2] / sha for sha in sorted(allowed)]
+    for path in paths:
         sha = path.name
         if not _SHA_RE.fullmatch(sha) or path.parent.name != sha[:2]:
             raise PortableCorpusError(f"unexpected file in blob store: {path}")
+        if not path.is_file():
+            raise PortableCorpusError(f"referenced blob missing: {sha}")
         data = path.read_bytes()
         if sha256_hex(data) != sha:
             raise PortableCorpusError(f"blob {sha} does not match its content hash")
@@ -167,12 +179,89 @@ def _is_corpus(path: Path) -> bool:
     return (path / MANIFEST_FILE).is_file()
 
 
-def export_corpus(data_dir: Path, corpus_dir: Path, force: bool = False) -> CorpusSummary:
-    """Write `data_dir` (parsec.db + blobs/) as a text corpus at `corpus_dir`.
+def _placeholders(n: int) -> str:
+    return ",".join("?" for _ in range(n))
 
-    The corpus is built in a sibling staging directory and moved into place
-    only once every table, every blob and the manifest are written, so a
-    failed export leaves whatever was at `corpus_dir` exactly as it was."""
+
+def _scoped_rows(
+    conn: sqlite3.Connection, table: str, closure: Closure
+) -> list[Mapping[str, object]]:
+    """Rows to export for `table` under `closure`, in database insertion order."""
+    if table in SESSION_KEYED_TABLES:
+        sids = closure.sessions
+        rows: list[Mapping[str, object]] = list(
+            conn.execute(
+                f"SELECT * FROM {table} WHERE session_id IN ({_placeholders(len(sids))}) ORDER BY rowid",
+                sids,
+            ).fetchall()
+        )
+        return rows
+    if table in ("documents", "spans"):
+        if not closure.doc_hashes:
+            return []
+        hashes = sorted(closure.doc_hashes)
+        return list(
+            conn.execute(
+                f"SELECT * FROM {table} WHERE doc_hash IN ({_placeholders(len(hashes))}) ORDER BY rowid",
+                hashes,
+            ).fetchall()
+        )
+    if table == "cache_index":
+        out: list[Mapping[str, object]] = []
+        if closure.cache_keys:
+            keys = sorted(closure.cache_keys)
+            out.extend(
+                conn.execute(
+                    f"SELECT * FROM cache_index WHERE cache_key IN ({_placeholders(len(keys))}) ORDER BY rowid",
+                    keys,
+                ).fetchall()
+            )
+        out.extend(closure.synthesized_cache_rows)
+        return out
+    if table == "search_cache":
+        if not closure.search_keys:
+            return []
+        return [
+            row
+            for row in conn.execute("SELECT * FROM search_cache ORDER BY rowid").fetchall()
+            if (row["provider"], row["query_norm"]) in closure.search_keys
+        ]
+    if table == "robots_cache":
+        if not closure.robots_domains:
+            return []
+        domains = sorted(closure.robots_domains)
+        return list(
+            conn.execute(
+                f"SELECT * FROM robots_cache WHERE domain IN ({_placeholders(len(domains))}) ORDER BY rowid",
+                domains,
+            ).fetchall()
+        )
+    raise PortableCorpusError(f"no scoped export rule for table {table!r}")
+
+
+def list_session_ids(data_dir: Path) -> list[str]:
+    """Session IDs present in `data_dir/parsec.db`, in insertion order."""
+    db_path = data_dir / DB_FILE
+    if not db_path.is_file():
+        raise PortableCorpusError(f"no database at {db_path}")
+    conn = open_db(db_path)
+    try:
+        return [
+            str(row["session_id"])
+            for row in conn.execute("SELECT session_id FROM sessions ORDER BY rowid").fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def _export_staged(
+    data_dir: Path,
+    corpus_dir: Path,
+    *,
+    session_ids: Sequence[str] | None,
+    include_parents: bool,
+    force: bool,
+) -> CorpusSummary:
     db_path = data_dir / DB_FILE
     if not db_path.is_file():
         raise PortableCorpusError(f"no database at {db_path}")
@@ -192,6 +281,7 @@ def export_corpus(data_dir: Path, corpus_dir: Path, force: bool = False) -> Corp
         # open_db applies pending column migrations, so every export is
         # written against the current schema whatever version recorded the data.
         conn = open_db(db_path)
+        closure: Closure | None = None
         try:
             _check_schema_is_covered(conn)
             manifest_tables: dict[str, dict] = {}
@@ -200,9 +290,21 @@ def export_corpus(data_dir: Path, corpus_dir: Path, force: bool = False) -> Corp
             # events in the corpus without their session row.
             conn.execute("BEGIN")
             try:
+                if session_ids is not None:
+                    blob_store = BlobStore(data_dir / BLOBS_DIR)
+                    try:
+                        closure = session_closure(
+                            conn, blob_store, session_ids, include_parents=include_parents
+                        )
+                    except (KeyError, ValueError) as exc:
+                        raise PortableCorpusError(str(exc)) from exc
                 for table in PORTABLE_TABLES:
                     columns = _columns(conn, table)
-                    rows = conn.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+                    rows: Sequence[Mapping[str, object]] = (
+                        _scoped_rows(conn, table, closure)
+                        if closure is not None
+                        else conn.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+                    )
                     manifest_tables[table] = {"rows": len(rows), "columns": columns}
                     if not rows:
                         continue
@@ -216,8 +318,15 @@ def export_corpus(data_dir: Path, corpus_dir: Path, force: bool = False) -> Corp
         finally:
             conn.close()
 
-        blobs = _copy_blobs(data_dir / BLOBS_DIR, staging / BLOBS_DIR)
-        manifest = {"format": FORMAT_VERSION, "tables": manifest_tables, "blobs": blobs}
+        allowed_blobs = closure.blobs if closure is not None else None
+        blobs = _copy_blobs(data_dir / BLOBS_DIR, staging / BLOBS_DIR, allowed=allowed_blobs)
+        manifest: dict[str, object] = {
+            "format": FORMAT_VERSION,
+            "tables": manifest_tables,
+            "blobs": blobs,
+        }
+        if closure is not None:
+            manifest["scope"] = {"sessions": list(closure.sessions)}
         (staging / MANIFEST_FILE).write_text(
             json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
@@ -229,6 +338,38 @@ def export_corpus(data_dir: Path, corpus_dir: Path, force: bool = False) -> Corp
         shutil.rmtree(corpus_dir)
     staging.rename(corpus_dir)
     return CorpusSummary({t: m["rows"] for t, m in manifest_tables.items()}, blobs)
+
+
+def export_corpus(data_dir: Path, corpus_dir: Path, force: bool = False) -> CorpusSummary:
+    """Write `data_dir` (parsec.db + blobs/) as a text corpus at `corpus_dir`.
+
+    The corpus is built in a sibling staging directory and moved into place
+    only once every table, every blob and the manifest are written, so a
+    failed export leaves whatever was at `corpus_dir` exactly as it was."""
+    return _export_staged(
+        data_dir, corpus_dir, session_ids=None, include_parents=False, force=force
+    )
+
+
+def export_session_corpus(
+    data_dir: Path,
+    session_ids: Sequence[str],
+    corpus_dir: Path,
+    *,
+    include_parents: bool = False,
+    force: bool = False,
+) -> CorpusSummary:
+    """Write only `session_ids` and the rows/blobs they reference from
+    `data_dir` as a text corpus at `corpus_dir`, staged atomically."""
+    if not session_ids:
+        raise PortableCorpusError("at least one session_id is required for scoped export")
+    return _export_staged(
+        data_dir,
+        corpus_dir,
+        session_ids=session_ids,
+        include_parents=include_parents,
+        force=force,
+    )
 
 
 def _read_manifest(corpus_dir: Path) -> dict:

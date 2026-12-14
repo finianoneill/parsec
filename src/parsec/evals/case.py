@@ -192,13 +192,41 @@ def make_case_from_session(
     case_id: str,
     query: str,
     must_find: list[str] | None = None,
+    *,
+    session_id: str | None = None,
+    include_parents: bool = False,
 ) -> EvalCase:
-    """Snapshot a recorded session's corpus into a new frozen case."""
+    """Snapshot one recorded session and its referenced records/blobs into a
+    new frozen case (`corpus/` text format, never copying unrelated sessions)."""
+    from parsec.store.portable import export_session_corpus, list_session_ids
+
     if (case_dir / CASE_FILE).exists():
         raise FileExistsError(f"case already exists: {case_dir}")
+
+    if session_id is None:
+        sessions = list_session_ids(source_data_dir)
+        if len(sessions) != 1:
+            raise ValueError(
+                f"session_id is required when {source_data_dir} holds {len(sessions)} sessions"
+            )
+        target_session = sessions[0]
+    else:
+        target_session = session_id
+
+    created_dir = not case_dir.exists()
     case_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(source_data_dir, case_dir / DATA_DIR)
-    shutil.copy(fixtures_path, case_dir / FIXTURES_FILE)
-    case = EvalCase(case_id=case_id, query=query, must_find=must_find or [])
-    save_case(case_dir, case)
+    try:
+        export_session_corpus(
+            source_data_dir,
+            [target_session],
+            case_dir / CORPUS_DIR,
+            include_parents=include_parents,
+        )
+        shutil.copy(fixtures_path, case_dir / FIXTURES_FILE)
+        case = EvalCase(case_id=case_id, query=query, must_find=must_find or [])
+        save_case(case_dir, case)
+    except BaseException:
+        if created_dir:
+            shutil.rmtree(case_dir, ignore_errors=True)
+        raise
     return case

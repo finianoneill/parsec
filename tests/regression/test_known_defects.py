@@ -481,7 +481,6 @@ def _seed_unrelated_session(data_dir, marker: str) -> str:
     return other_id
 
 
-@pytest.mark.xfail(strict=True, reason="E8")
 def test_e8_case_contains_only_its_session(tmp_path, capsys):
     """Making a case from session A must export only session A and its
     referenced records/blobs — never an unrelated session B in the same
@@ -537,7 +536,6 @@ def test_e8_case_contains_only_its_session(tmp_path, capsys):
         rebuilt_conn.close()
 
 
-@pytest.mark.xfail(strict=True, reason="E8")
 def test_e8_export_case_refuses_unscoped_multi_session_data(tmp_path, capsys):
     """`eval export-case` on an old-style case whose data/ holds more than one
     session must refuse unless --full-archive is passed."""

@@ -62,6 +62,15 @@
 
 ### Fixed
 
+- **Scoped case creation and export.** `parsec eval make-case <session>` now
+  walks only the selected session's referenced rows and blobs and writes a
+  portable `corpus/` directly instead of copying the entire `data/` directory,
+  so unrelated sessions, documents, caches and blobs never leak into an eval
+  case. Pass `--include-parents` to pull in referenced refresh/fork parent
+  sessions and `--dry-run` to preview sessions, row counts, blobs, hosts and
+  replayability without writing. `parsec eval export-case` refuses an unscoped
+  `data/` directory holding more than one session unless `--full-archive` is
+  given.
 - **Signed numbers and grouped decimals.** New sessions reject a premise
   that cites `12,400` for `-12,400`, `3,260.5` for `3,260.9` or `$3.5B` for
   `$3.9B`. Intake keeps

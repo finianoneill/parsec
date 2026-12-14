@@ -394,6 +394,16 @@ def build_parser() -> argparse.ArgumentParser:
     ev_make.add_argument("--fixtures", type=Path, required=True, help="Search fixtures used for the recording")
     ev_make.add_argument("--out", type=Path, required=True, help="New case directory")
     ev_make.add_argument("--case-id", default=None)
+    ev_make.add_argument(
+        "--include-parents",
+        action="store_true",
+        help="Include referenced parent sessions (e.g. refresh or fork origin)",
+    )
+    ev_make.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview what would be exported (sessions, rows, blobs, hosts, replayability) without writing",
+    )
     ev_exp = ev_sub.add_parser(
         "export-case",
         help="Write a case's corpus as text (JSONL tables + blobs) so it can be committed",
@@ -408,6 +418,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ev_exp.add_argument("--out", type=Path, default=None, help="Destination (default: <case_dir>/corpus)")
     ev_exp.add_argument("--force", action="store_true", help="Replace an existing text corpus")
+    ev_exp.add_argument(
+        "--full-archive",
+        action="store_true",
+        help="Allow exporting a data/ directory that contains more than one session",
+    )
     ev_imp = ev_sub.add_parser(
         "import-case", help="Rebuild a case's data/ (SQLite + blobs) from its text corpus"
     )
@@ -1278,12 +1293,27 @@ def cmd_eval(args) -> int:
 
 def _eval_port_case(args) -> int:
     from parsec.evals.case import CORPUS_DIR, DATA_DIR
-    from parsec.store.portable import PortableCorpusError, export_corpus, import_corpus
+    from parsec.store.portable import (
+        PortableCorpusError,
+        export_corpus,
+        import_corpus,
+        list_session_ids,
+    )
 
     try:
         if args.eval_command == "export-case":
             source = args.case_data_dir or args.case_dir / DATA_DIR
             dest = args.out or args.case_dir / CORPUS_DIR
+            if not args.full_archive:
+                sessions = list_session_ids(source)
+                if len(sessions) > 1:
+                    console.print(
+                        f"[red]{source} holds {len(sessions)} sessions "
+                        f"({', '.join(sessions)}); refusing unscoped export — "
+                        "pass --full-archive to export all of them, or use "
+                        "'parsec eval make-case <session>' for one session[/red]"
+                    )
+                    return EXIT_USAGE
             summary = export_corpus(source, dest, force=args.force)
         else:
             source = args.corpus or args.case_dir / CORPUS_DIR
@@ -1526,21 +1556,55 @@ def _eval_analyze(args) -> int:
 
 def _eval_make_case(args) -> int:
     from parsec.evals.case import make_case_from_session
+    from parsec.store.portable import PORTABLE_TABLES, PortableCorpusError
+    from parsec.store.scope import session_closure
 
     clock = RealClock()
-    conn, _ = _open(args.data_dir)
-    row = SessionStore(conn, clock).get(args.session_id)
-    if row is None:
-        console.print(f"[red]unknown session {args.session_id}[/red]")
+    conn, blobs = _open(args.data_dir)
+    try:
+        row = SessionStore(conn, clock).get(args.session_id)
+        if row is None:
+            console.print(f"[red]unknown session {args.session_id}[/red]")
+            return EXIT_USAGE
+        if args.dry_run:
+            closure = session_closure(
+                conn, blobs, [args.session_id], include_parents=args.include_parents
+            )
+            console.print(f"sessions ({len(closure.sessions)}): {', '.join(closure.sessions)}")
+            if closure.excluded_parents:
+                console.print(
+                    f"excluded parents: {', '.join(closure.excluded_parents)} "
+                    "(pass --include-parents to include)"
+                )
+            table = Table("table", "rows", title="scoped export preview")
+            for name in PORTABLE_TABLES:
+                table.add_row(name, str(closure.table_counts.get(name, 0)))
+            console.print(table)
+            console.print(f"blobs: {len(closure.blobs)}")
+            hosts = ", ".join(closure.hosts) if closure.hosts else "(none)"
+            console.print(f"hosts: {hosts}")
+            if closure.replayable:
+                console.print("replay: yes")
+            else:
+                console.print(f"replay: no ({'; '.join(closure.replay_issues)})")
+            return EXIT_OK
+        query = row["query"]
+    finally:
+        conn.close()
+
+    try:
+        case = make_case_from_session(
+            args.data_dir,
+            args.fixtures,
+            args.out,
+            case_id=args.case_id or args.session_id,
+            query=query,
+            session_id=args.session_id,
+            include_parents=args.include_parents,
+        )
+    except (PortableCorpusError, FileExistsError) as exc:
+        console.print(f"[red]{exc}[/red]")
         return EXIT_USAGE
-    conn.close()
-    case = make_case_from_session(
-        args.data_dir,
-        args.fixtures,
-        args.out,
-        case_id=args.case_id or args.session_id,
-        query=row["query"],
-    )
     console.print(
         f"case [bold]{case.case_id}[/bold] created at {args.out} — "
         f"edit case.json to add the gold must_find list"
