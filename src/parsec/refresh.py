@@ -44,22 +44,12 @@ from dataclasses import dataclass
 from parsec import __version__
 from parsec.config import CacheMode, Clock, RunConfig, new_session_behaviour
 from parsec.gateway.base import ModelAdapter
-from parsec.gateway.gateway import ModelGateway
-from parsec.loop.agent import OrchestratorLoop, RunResult
-from parsec.retrieval.fetcher import USER_AGENT, Fetcher
-from parsec.retrieval.providers import build_search_provider
-from parsec.retrieval.robots import RobotsPolicy
+from parsec.loop.agent import RunResult
+from parsec.runtime import build_runtime
 from parsec.store.blobs import BlobStore
-from parsec.store.coverage import CoverageLedger
 from parsec.store.dag import DagStore
-from parsec.store.documents import DocumentStore
 from parsec.store.event_log import EventLog
-from parsec.store.ledger import Ledger
-from parsec.store.notebook import Notebook
 from parsec.store.sessions import SessionStore
-from parsec.store.spans import SpanStore
-from parsec.tools.base import ToolContext, ToolRegistry
-from parsec.tools.subagent import subagent_tools
 
 
 @dataclass(frozen=True)
@@ -288,36 +278,17 @@ async def run_refresh(
         }
     )
 
-    ledger = Ledger(conn, clock)
-    documents = DocumentStore(conn, clock)
-    spans = SpanStore(conn)
-    dag = DagStore(conn, event_log)
-    gateway = ModelGateway(live_adapter, event_log, blobs, ledger, refresh_config)
-
-    user_agent = USER_AGENT + (
-        f" contact:{refresh_config.contact}" if refresh_config.contact else ""
-    )
-    robots = (
-        RobotsPolicy(
-            conn, clock, user_agent, refresh_config.robots_ttl_s, transport=fetch_transport
-        )
-        if refresh_config.respect_robots
-        else None
-    )
-    fetcher = Fetcher(
-        documents, blobs, clock, CacheMode.RECORD,
-        transport=fetch_transport, robots=robots, user_agent=user_agent,
-    )
-    provider = build_search_provider(refresh_config, conn, clock, transport=fetch_transport)
-    registry = ToolRegistry(
-        subagent_tools(refresh_config, provider, fetcher, spans, dag, documents)
-    )
-    ctx = ToolContext(conn, blobs, event_log, ledger, refresh_config, clock)
-
-    loop = OrchestratorLoop(
-        refresh_config, gateway, registry, ctx, sessions, dag, spans, documents,
-        CoverageLedger(conn, event_log), Notebook(conn, event_log, clock),
+    rt = build_runtime(
+        refresh_config,
+        conn,
+        blobs,
+        clock,
+        live_adapter,
+        cache_mode=CacheMode.RECORD,
+        transport=fetch_transport,
         parent_session_id=original_session_id,
+        event_log=event_log,
+        sessions=sessions,
     )
-    loop.refresh_seed = seed
-    return await loop.run()
+    rt.loop.refresh_seed = seed
+    return await rt.loop.run()

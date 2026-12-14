@@ -36,24 +36,17 @@ from parsec.config import (
     new_session_behaviour,
 )
 from parsec.db.connection import open_db
-from parsec.gateway.gateway import ModelGateway
 from parsec.loop.agent import OrchestratorLoop
 from parsec.loop.final_answer import CITED_ONLY
 from parsec.loop.status import shortfall
-from parsec.retrieval.fetcher import USER_AGENT, Fetcher
-from parsec.retrieval.providers import build_search_provider
-from parsec.retrieval.robots import RobotsPolicy
 from parsec.store.blobs import BlobStore
 from parsec.store.coverage import CoverageLedger
-from parsec.store.dag import DagStore
 from parsec.store.documents import DocumentStore
 from parsec.store.event_log import EventLog
 from parsec.store.ledger import Ledger
 from parsec.store.notebook import Notebook
 from parsec.store.sessions import SessionStore
 from parsec.store.spans import SpanStore
-from parsec.tools.base import ToolContext, ToolRegistry
-from parsec.tools.subagent import subagent_tools
 
 console = Console()
 
@@ -473,56 +466,22 @@ fetch_transport = None  # httpx.AsyncBaseTransport, or None for real HTTP
 def make_adapter(config: RunConfig):
     if adapter_factory is not None:
         return adapter_factory(config)
-    if config.adapter == "anthropic":
-        from parsec.gateway.anthropic_adapter import AnthropicAdapter
+    from parsec.runtime import build_adapter
 
-        return AnthropicAdapter(
-            max_retries=config.model_max_retries, timeout=config.request_timeout_s
-        )
-    if config.adapter == "bedrock":
-        from parsec.gateway.bedrock_adapter import BedrockAdapter
-
-        return BedrockAdapter(
-            aws_region=config.aws_region or os.environ.get("AWS_REGION"),
-            aws_profile=config.aws_profile,
-            max_retries=config.model_max_retries,
-            timeout=config.request_timeout_s,
-        )
-    raise SystemExit(
-        f"adapter {config.adapter!r} is not runnable from `parsec ask` without a test adapter factory"
-    )
+    return build_adapter(config)
 
 
 def _build_loop(config: RunConfig, conn, blobs: BlobStore, clock: Clock) -> OrchestratorLoop:
-    event_log = EventLog(conn, clock)
-    ledger = Ledger(conn, clock)
-    sessions = SessionStore(conn, clock)
-    documents = DocumentStore(conn, clock)
-    spans = SpanStore(conn)
-    dag = DagStore(conn, event_log)
-    coverage = CoverageLedger(conn, event_log)
-    notebook = Notebook(conn, event_log, clock)
+    from parsec.runtime import build_runtime
 
-    adapter = make_adapter(config)
-    gateway = ModelGateway(adapter, event_log, blobs, ledger, config)
-    user_agent = USER_AGENT + (f" contact:{config.contact}" if config.contact else "")
-    robots = (
-        RobotsPolicy(conn, clock, user_agent, config.robots_ttl_s, transport=fetch_transport)
-        if config.respect_robots
-        else None
-    )
-    fetcher = Fetcher(
-        documents, blobs, clock, config.cache_mode,
-        transport=fetch_transport, robots=robots, user_agent=user_agent,
-    )
-    provider = build_search_provider(config, conn, clock, transport=fetch_transport)
-    registry = ToolRegistry(
-        subagent_tools(config, provider, fetcher, spans, dag, documents)
-    )
-    ctx = ToolContext(conn, blobs, event_log, ledger, config, clock)
-    return OrchestratorLoop(
-        config, gateway, registry, ctx, sessions, dag, spans, documents, coverage, notebook
-    )
+    return build_runtime(
+        config,
+        conn,
+        blobs,
+        clock,
+        make_adapter(config),
+        transport=fetch_transport,
+    ).loop
 
 
 # A bracketed citation group ([premise:...] / [finding:...], possibly several

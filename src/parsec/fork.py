@@ -15,24 +15,13 @@ import sqlite3
 from parsec.config import CacheMode, Clock, RunConfig, legacy_flag_overrides
 from parsec.gateway.base import ModelAdapter
 from parsec.gateway.fork_adapter import ForkAdapter
-from parsec.gateway.gateway import ModelGateway
 from parsec.gateway.replay_adapter import ReplayAdapter
-from parsec.loop.agent import OrchestratorLoop, RunResult
+from parsec.loop.agent import RunResult
 from parsec.models.events import EventType
-from parsec.retrieval.fetcher import USER_AGENT, Fetcher
-from parsec.retrieval.providers import build_search_provider
-from parsec.retrieval.robots import RobotsPolicy
+from parsec.runtime import build_runtime
 from parsec.store.blobs import BlobStore
-from parsec.store.coverage import CoverageLedger
-from parsec.store.dag import DagStore
-from parsec.store.documents import DocumentStore
 from parsec.store.event_log import EventLog
-from parsec.store.ledger import Ledger
-from parsec.store.notebook import Notebook
 from parsec.store.sessions import SessionStore
-from parsec.store.spans import SpanStore
-from parsec.tools.base import ToolContext, ToolRegistry
-from parsec.tools.subagent import subagent_tools
 
 
 def _next_fork_id(conn: sqlite3.Connection, original: str, at_call: int) -> str:
@@ -73,36 +62,22 @@ async def run_fork(
         }
     )
 
-    ledger = Ledger(conn, clock)
-    documents = DocumentStore(conn, clock)
-    spans = SpanStore(conn)
-    dag = DagStore(conn, event_log)
-
     replay = ReplayAdapter(event_log, blobs, original_session_id)
     adapter = ForkAdapter(replay, live_adapter, at_call)
-    gateway = ModelGateway(adapter, event_log, blobs, ledger, fork_config)
-
-    user_agent = USER_AGENT + (f" contact:{fork_config.contact}" if fork_config.contact else "")
-    robots = (
-        RobotsPolicy(conn, clock, user_agent, fork_config.robots_ttl_s, transport=fetch_transport)
-        if fork_config.respect_robots
-        else None
-    )
-    fetcher = Fetcher(
-        documents, blobs, clock, CacheMode.LIVE_PREFER_CACHE,
-        transport=fetch_transport, robots=robots, user_agent=user_agent,
-    )
-    provider = build_search_provider(fork_config, conn, clock, transport=fetch_transport)
-    registry = ToolRegistry(
-        subagent_tools(fork_config, provider, fetcher, spans, dag, documents)
-    )
-    ctx = ToolContext(conn, blobs, event_log, ledger, fork_config, clock)
-
-    loop = OrchestratorLoop(
-        fork_config, gateway, registry, ctx, sessions, dag, spans, documents,
-        CoverageLedger(conn, event_log), Notebook(conn, event_log, clock),
+    rt = build_runtime(
+        fork_config,
+        conn,
+        blobs,
+        clock,
+        adapter,
+        cache_mode=CacheMode.LIVE_PREFER_CACHE,
+        transport=fetch_transport,
         parent_session_id=original_session_id,
+        event_log=event_log,
+        sessions=sessions,
     )
+    fetcher = rt.fetcher
+    loop = rt.loop
     # Head prompts must match the recording: re-inject recorded steering that
     # happened before the fork point (brief-gate messages via their own
     # channel). A new steer message lands AT the fork.
