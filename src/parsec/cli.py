@@ -374,6 +374,16 @@ def build_parser() -> argparse.ArgumentParser:
     ev_cmp.add_argument("results_a", type=Path)
     ev_cmp.add_argument("results_b", type=Path)
     ev_cmp.add_argument("--epsilon", type=float, default=0.05)
+    ev_cmp.add_argument(
+        "--strict", action="store_true",
+        help="Fail on any per-case mechanical score that moved the wrong way, by any amount, "
+        "and on any case that errored in B only. For the deterministic harness tier",
+    )
+    ev_cmp.add_argument(
+        "--allow-added", action="store_true",
+        help="Cases, metrics and scores present only in B (the newer run) are not a failure; "
+        "anything present only in A still is",
+    )
     ev_cmp.add_argument("--json", action="store_true", dest="as_json")
     ev_an = ev_sub.add_parser(
         "analyze",
@@ -1406,7 +1416,9 @@ def _eval_compare(args) -> int:
 
     a = json.loads(args.results_a.read_text(encoding="utf-8"))
     b = json.loads(args.results_b.read_text(encoding="utf-8"))
-    comparison = compare_runs(a, b, epsilon=args.epsilon)
+    comparison = compare_runs(
+        a, b, epsilon=args.epsilon, strict=args.strict, allow_added=args.allow_added
+    )
     if args.as_json:
         print(json.dumps(comparison.to_payload()))
     else:
@@ -1439,6 +1451,17 @@ def _eval_compare(args) -> int:
             console.print(losses)
         for problem in comparison.coverage_problems:
             console.print(f"[red]not comparable — {problem}[/red]")
+        if comparison.allow_added and (comparison.only_in_b or comparison.metrics_only_in_b):
+            added = comparison.only_in_b + comparison.metrics_only_in_b
+            console.print(f"[dim]added in B (allowed): {escape(', '.join(added))}[/dim]")
+        for d in comparison.strict_failures:
+            console.print(
+                f"[red]strict: {escape(d.case_id)}/{escape(d.axis)} "
+                f"{d.before:.4f} → {d.after:.4f}[/red]"
+            )
+        if comparison.strict:
+            for case_id in comparison.newly_errored:
+                console.print(f"[red]strict: {escape(case_id)} errored in B only[/red]")
         if comparison.advisory_regressions:
             axes = ", ".join(v.axis for v in comparison.advisory_regressions)
             console.print(f"[yellow]advisory axis regressed (never gates): {axes}[/yellow]")
@@ -1446,7 +1469,10 @@ def _eval_compare(args) -> int:
             axes = ", ".join(v.axis for v in comparison.regressed_axes)
             console.print(f"[red]significant regression on: {axes} (epsilon={args.epsilon})[/red]")
         elif comparison.ok:
-            console.print("[green]no significant regressions[/green]")
+            console.print(
+                "[green]no per-case regressions[/green]" if comparison.strict
+                else "[green]no significant regressions[/green]"
+            )
     return EXIT_OK if comparison.ok else EXIT_PARTIAL
 
 

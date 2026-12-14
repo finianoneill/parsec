@@ -3,6 +3,8 @@ name: CI
 # Keyless and offline by construction: no job here has access to a secret,
 # and the suite runs against scripted models and a recorded web. Live evals
 # (which need API keys and cost money) do not belong in this workflow.
+# Every checkout sets persist-credentials: false: the jobs run code from
+# the PR, and nothing here needs authenticated git.
 
 on:
   pull_request:
@@ -22,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -42,6 +46,8 @@ jobs:
         colour: ["on", "off"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       # Terminal-colour settings have broken tests before (rich honours
       # NO_COLOR even on a forced terminal), so both are exercised. Exactly
       # one variable is set: an empty NO_COLOR still counts as set for some
@@ -69,6 +75,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -80,3 +88,90 @@ jobs:
             uv run --locked pytest -q -p randomly --randomly-seed="$seed"
             echo "::endgroup::"
           done
+
+  eval-harness:
+    name: Eval gate (harness tier, PR base vs head)
+    runs-on: ubuntu-latest
+    steps:
+      # The baseline is the PR's base commit, not the latest main artifact: a
+      # PR branched before an improvement landed on main would otherwise be
+      # blamed for not having it, and artifacts expire. depth 0 so the base
+      # SHA is present for the worktree below, which then needs no
+      # authenticated git. The token is not left in the git config, because
+      # the steps below run code from the PR.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked --python 3.12
+      # A run that errors on a case still writes its results, and the
+      # compare step judges them (strict fails a case that errors in head
+      # only). The exit code is kept for when there is nothing to compare
+      # against: then a failed head run fails the job itself.
+      - name: Run the harness tier on the head
+        id: head
+        run: |
+          set +e
+          uv run --locked parsec eval run evals/cases --tier harness \
+            --label "head ${{ github.sha }}" --out "$RUNNER_TEMP/head.json"
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ne 0 ]; then echo "::warning::harness run on head exited $code"; fi
+          if [ ! -s "$RUNNER_TEMP/head.json" ]; then
+            echo "::error::harness run on head wrote no results"
+            exit 1
+          fi
+      - name: Run the harness tier on the PR base
+        id: base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
+          if [ ! -d "$RUNNER_TEMP/base/evals/cases" ]; then
+            echo "Base $BASE_SHA has no evals/cases: nothing to compare against (bootstrap PR)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cd "$RUNNER_TEMP/base"
+          uv sync --locked --python 3.12
+          set +e
+          uv run --locked parsec eval run evals/cases --tier harness \
+            --label "base $BASE_SHA" --out "$RUNNER_TEMP/base.json"
+          code=$?
+          # A broken baseline is reported as the base's problem, not the PR's.
+          if [ "$code" -ne 0 ]; then echo "::warning::harness run on base $BASE_SHA exited $code"; fi
+          if [ ! -s "$RUNNER_TEMP/base.json" ]; then
+            echo "::error::harness run on base $BASE_SHA wrote no results; nothing to compare against"
+            exit 1
+          fi
+      # Deterministic tier, so any per-case move the wrong way is real
+      # (--strict). Cases and metrics the PR adds are allowed; removing one
+      # still fails, so a regression cannot hide by deleting its case.
+      - name: Compare base with head
+        if: github.event_name == 'pull_request' && steps.base.outputs.skip != 'true'
+        run: |
+          uv run --locked parsec eval compare "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" \
+            --strict --allow-added
+      # With no comparison (a push to main, or a bootstrap PR), the head
+      # run's own exit code is the gate.
+      - name: Require a clean head run when nothing was compared
+        if: github.event_name == 'push' || steps.base.outputs.skip == 'true'
+        run: |
+          if [ "${{ steps.head.outputs.code }}" != "0" ]; then
+            echo "::error::harness run on head exited ${{ steps.head.outputs.code }}"
+            exit 1
+          fi
+      # Kept whether the job passed or failed, so a failure can be inspected.
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-harness-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/head.json
+            ${{ runner.temp }}/base.json
+          if-no-files-found: warn

@@ -35,6 +35,27 @@ Two rules make the verdict safe to gate on:
               the case that would have shown it. Loss histograms
 (M15.2) are diffed per pattern alongside, so a change reads as "retrieval
 losses 3 → 0, extraction losses 1 → 4" and not only as a score moving.
+
+G3 adds two switches for gating the deterministic (harness) tier, where a
+case scores identically on every run and so a single moved number is a
+real change, not noise:
+
+  strict      — any per-case mechanical score that moved the wrong way,
+                however little (compared unrounded), fails the comparison, as
+                does a case that errored in B and not in A, including a case
+                A did not have. The statistical verdicts are still computed and
+                reported; they stay the gate for the live tier.
+  allow_added — cases and metrics present only in B (the newer run), and
+                mechanical scores B has where A has none, are not coverage
+                problems. Anything present only in A still fails: a removal
+                is how a regression would hide.
+
+Two rules hold in every mode. A payload with a duplicate case ID, a
+duplicate metric, an unknown direction or a non-finite score is not
+compared: a dict keyed by case would silently keep one of the duplicates.
+And each metric's tier comes from A, the baseline: two files that disagree
+on a metric's tier are not comparable, so the newer run cannot stop a
+metric gating by relabelling it advisory.
 """
 
 from __future__ import annotations
@@ -57,6 +78,8 @@ class AxisDelta:
     after: float | None
     delta: float | None  # raw: after - before
     regressed: bool      # moved the wrong way by more than epsilon, per the axis's direction
+    tier: str = "mechanical"
+    worse: bool = False  # moved the wrong way by any amount, per the axis's direction
 
 
 @dataclass
@@ -112,28 +135,40 @@ class Comparison:
     # Metrics declared by one run's manifest and not the other's.
     metrics_only_in_a: list[str] = field(default_factory=list)
     metrics_only_in_b: list[str] = field(default_factory=list)
-    # Axes the two files declare with different directions.
+    # Axes the two files declare with different directions or tiers.
     direction_conflicts: list[str] = field(default_factory=list)
+    tier_conflicts: list[str] = field(default_factory=list)
+    # Why a payload cannot be read safely (duplicates, bad values).
+    invalid: list[str] = field(default_factory=list)
     # (case_id, axis) where a mechanical score exists on one side only.
     unpaired_scores: list[tuple[str, str]] = field(default_factory=list)
+    strict: bool = False
+    allow_added: bool = False
+    # Cases with an error in B and none in A.
+    newly_errored: list[str] = field(default_factory=list)
 
     @property
     def coverage_problems(self) -> list[str]:
         """Why the two runs are not comparable, in words; empty when they
         measured the same cases with the same metrics."""
-        problems: list[str] = []
+        problems: list[str] = list(self.invalid)
         if self.only_in_a:
             problems.append(f"case(s) missing from B: {', '.join(self.only_in_a)}")
-        if self.only_in_b:
+        if self.only_in_b and not self.allow_added:
             problems.append(f"case(s) missing from A: {', '.join(self.only_in_b)}")
         if self.metrics_only_in_a:
             problems.append(f"metric(s) missing from B: {', '.join(self.metrics_only_in_a)}")
-        if self.metrics_only_in_b:
+        if self.metrics_only_in_b and not self.allow_added:
             problems.append(f"metric(s) missing from A: {', '.join(self.metrics_only_in_b)}")
         if self.direction_conflicts:
             problems.append(
                 "runs disagree on which direction is better for: "
                 + ", ".join(self.direction_conflicts)
+            )
+        if self.tier_conflicts:
+            problems.append(
+                "runs disagree on whether these metrics gate (tier): "
+                + ", ".join(self.tier_conflicts)
             )
         if self.unpaired_scores:
             pairs = ", ".join(f"{case}/{axis}" for case, axis in self.unpaired_scores)
@@ -143,6 +178,14 @@ class Comparison:
     @property
     def regressions(self) -> list[AxisDelta]:
         return [d for d in self.deltas if d.regressed]
+
+    @property
+    def strict_failures(self) -> list[AxisDelta]:
+        """Per-case mechanical deltas in the wrong direction by any amount;
+        gating only under `strict`."""
+        if not self.strict:
+            return []
+        return [d for d in self.deltas if d.worse and d.tier == "mechanical"]
 
     @property
     def regressed_axes(self) -> list[AxisVerdict]:
@@ -156,7 +199,12 @@ class Comparison:
 
     @property
     def ok(self) -> bool:
-        return not self.regressed_axes and not self.coverage_problems
+        return (
+            not self.regressed_axes
+            and not self.coverage_problems
+            and not self.strict_failures
+            and not (self.strict and self.newly_errored)
+        )
 
     def to_payload(self) -> dict:
         return {
@@ -169,6 +217,12 @@ class Comparison:
             "only_in_a": self.only_in_a,
             "only_in_b": self.only_in_b,
             "coverage_problems": self.coverage_problems,
+            "strict": self.strict,
+            "allow_added": self.allow_added,
+            "strict_failures": [d.__dict__ for d in self.strict_failures],
+            "newly_errored": self.newly_errored,
+            "invalid": self.invalid,
+            "tier_conflicts": self.tier_conflicts,
         }
 
 
@@ -209,20 +263,68 @@ def _manifest_entries(payload: dict) -> list[dict]:
 
 def discover_axes(a: dict, b: dict) -> tuple[list[str], dict[str, str]]:
     """(axes in manifest order, axis -> tier) from both files' metric
-    manifests; a file without one (pre-M15) contributes the legacy five."""
+    manifests; a file without one (pre-M15) contributes the legacy five.
+    A metric's tier is A's (the baseline) when A declares it."""
     axes: list[str] = []
     tiers: dict[str, str] = {}
     for payload in (a, b):
         for entry in _manifest_entries(payload):
             if entry["name"] not in tiers:
                 axes.append(entry["name"])
-            tiers[entry["name"]] = entry.get("tier", "mechanical")
+                tiers[entry["name"]] = entry.get("tier", "mechanical")
     return axes, tiers
 
 
-def compare_runs(a: dict, b: dict, epsilon: float = 0.05) -> Comparison:
-    """a/b are eval-result payloads as written by `parsec eval run`."""
+DIRECTIONS = ("higher", "lower")
+
+
+def validate_payload(payload: dict, side: str) -> list[str]:
+    """Why a results payload cannot be compared safely; empty when it can."""
+    problems: list[str] = []
+    case_ids = [r["case_id"] for r in payload["results"]]
+    duplicates = sorted({c for c in case_ids if case_ids.count(c) > 1})
+    if duplicates:
+        problems.append(f"duplicate case ID(s) in {side}: {', '.join(duplicates)}")
+    names = [e["name"] for e in _manifest_entries(payload)]
+    duplicates = sorted({n for n in names if names.count(n) > 1})
+    if duplicates:
+        problems.append(f"duplicate metric(s) in {side}: {', '.join(duplicates)}")
+    bad = sorted(
+        e["name"] for e in _manifest_entries(payload)
+        if e.get("direction", "higher") not in DIRECTIONS
+    )
+    if bad:
+        problems.append(f"unknown direction in {side} for: {', '.join(bad)}")
+    nonfinite = sorted(
+        f"{r['case_id']}/{axis}"
+        for r in payload["results"]
+        for axis, value in r["scores"].items()
+        if isinstance(value, (int, float)) and not math.isfinite(value)
+    )
+    if nonfinite:
+        problems.append(f"non-finite score(s) in {side}: {', '.join(nonfinite)}")
+    return problems
+
+
+def _moved_wrong_way(before: float, after: float, direction: str) -> bool:
+    """Compared unrounded: 0.9 -> 0.8999999 is a drop."""
+    return after < before if direction == "higher" else after > before
+
+
+def compare_runs(
+    a: dict,
+    b: dict,
+    epsilon: float = 0.05,
+    *,
+    strict: bool = False,
+    allow_added: bool = False,
+) -> Comparison:
+    """a/b are eval-result payloads as written by `parsec eval run`; b is the
+    newer run. See the module docstring for `strict` and `allow_added`."""
+    invalid = validate_payload(a, "A") + validate_payload(b, "B")
     axes, tiers = discover_axes(a, b)
+    tiers_a = {e["name"]: e.get("tier", "mechanical") for e in _manifest_entries(a)}
+    tiers_b = {e["name"]: e.get("tier", "mechanical") for e in _manifest_entries(b)}
     declared_a = {e["name"]: e.get("direction", "higher") for e in _manifest_entries(a)}
     declared_b = {e["name"]: e.get("direction", "higher") for e in _manifest_entries(b)}
     directions = {**declared_a, **declared_b}
@@ -238,6 +340,20 @@ def compare_runs(a: dict, b: dict, epsilon: float = 0.05) -> Comparison:
             for axis in axes
             if axis in declared_a and axis in declared_b and declared_a[axis] != declared_b[axis]
         ],
+        tier_conflicts=[
+            axis
+            for axis in axes
+            if axis in tiers_a and axis in tiers_b and tiers_a[axis] != tiers_b[axis]
+        ],
+        invalid=invalid,
+        strict=strict,
+        allow_added=allow_added,
+        # every case in B: one A does not have counts as not having errored
+        newly_errored=sorted(
+            case_id
+            for case_id, result in b_by_case.items()
+            if result.get("error") and not a_by_case.get(case_id, {}).get("error")
+        ),
     )
     paired: dict[str, list[float]] = {axis: [] for axis in axes}
     for case_id in sorted(set(a_by_case) & set(b_by_case)):
@@ -247,20 +363,25 @@ def compare_runs(a: dict, b: dict, epsilon: float = 0.05) -> Comparison:
             if before is None and after is None:
                 continue
             delta = None if (before is None or after is None) else round(after - before, 6)
-            regressed = False
+            regressed = worse = False
             if delta is not None:
                 paired[axis].append(delta)
                 gain = delta if directions[axis] == "higher" else -delta
                 regressed = gain < -epsilon
+                worse = _moved_wrong_way(before, after, directions[axis])
             elif (
                 tiers[axis] == "mechanical"
                 and axis in declared_a
                 and axis in declared_b
+                # a score B gained is an addition, not a loss
+                and not (allow_added and before is None)
             ):
                 # Both runs claim to measure this axis, one produced no
                 # score: not a delta, and not something to wave through.
                 comparison.unpaired_scores.append((case_id, axis))
-            comparison.deltas.append(AxisDelta(case_id, axis, before, after, delta, regressed))
+            comparison.deltas.append(
+                AxisDelta(case_id, axis, before, after, delta, regressed, tiers[axis], worse)
+            )
     for axis in axes:
         if paired[axis] or any(d.axis == axis for d in comparison.deltas):
             comparison.verdicts.append(
