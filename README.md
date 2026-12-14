@@ -196,8 +196,9 @@ taxonomy and the case format are in [docs/evals.md](docs/evals.md).
 
 ```
 src/parsec/
-├── cli.py, interactive.py,      # entry points: subcommands, REPL shell,
-│   banner.py, demo.py           #   welcome banner, keyless offline demo
+├── cli/, interactive.py,        # entry points: subcommands, REPL shell,
+│   banner.py, demo.py,          #   welcome banner, keyless offline demo,
+│   runtime.py                   #   shared loop/runtime assembly
 ├── db/, store/      # the durable core: schema, event log, blobs, spans, DAG,
 │                    #   coverage ledger, notebook, budget ledger
 ├── gateway/         # the single door to any model: Anthropic generator,
