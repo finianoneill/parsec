@@ -51,6 +51,21 @@ Cases also carry `claim_labels` (true or false per report claim, set independent
 
 The same cases run with a real model too: `--tier live` (the default) runs them over their frozen corpus like any other case. A case declares the tiers it supports in `tiers`; one made with `eval make-case` is live-only.
 
+## The CI gate
+
+Every pull request runs the harness tier twice, on the PR's head and on its base commit (checked out in a worktree), and compares the two:
+
+```sh
+uv run parsec eval compare base.json head.json --strict --allow-added
+```
+
+- **`--strict`.** The harness tier is deterministic: a case scores the same on every run, so any per-case mechanical score that moves the wrong way, by any amount, is a real change and fails the comparison. So does a case that errors on the head and not on the base. The paired-difference verdicts are still printed, but they cannot gate this tier: with one changed case among *n*, the 95% interval always contains zero, so a 1.0 → 0.0 collapse on one case reads as inconclusive. They remain the gate for the live tier, where runs vary.
+- **`--allow-added`.** Cases, metrics and scores that only the head has are allowed, so a PR that adds a case passes. Anything only the base has still fails: a regression cannot hide by deleting the case that would show it.
+
+The baseline is the PR's base commit, not the latest `main` results. A PR branched before an improvement landed on `main` is then never blamed for not having it, and nothing depends on an artifact that may have expired. When the base has no `evals/cases`, the comparison is skipped. On pushes to `main` the job uploads its results as an artifact (`eval-harness-<sha>`).
+
+A change that improves a case is not a failure, but the seed-suite test pins each case's exact scores, so the same PR updates `KNOWN_SHORTFALLS` or the case's `expect`.
+
 **Short-answer cases.** A case whose `case.json` has an `expected_answer` runs with `answer_format: short` (see [Short answers](usage.md#short-answers)) and is scored by the mechanical `exact_match` metric: the run's checked final answer against the gold, by the GAIA benchmark's published scorer. The gold picks the comparison — a number (the answer with `$`, `%` and `,` removed must be the same number), a list (the gold contains `,` or `;`; elements compared in order), or a string (whitespace and punctuation removed, case folded). A run that produced no final answer scores 0. For cases without `expected_answer` the axis is empty.
 
 **Metrics are a seam, not a list** (M15.1). An axis is any object with a `name`, a `tier`, and `score(ctx)` over the recorded session plus the case's gold; built-ins register by name in `parsec.evals.metrics`, and every results file carries a manifest of which metrics scored it. The tier is T9 made structural: `mechanical` axes (no model, deterministic over the frozen world) are the only ones `eval compare` may call *regressed*; the `advisory` synthesis judge — a different model family, still never a gate — reports its verdict and nothing more.

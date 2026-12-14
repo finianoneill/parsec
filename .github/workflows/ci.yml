@@ -80,3 +80,59 @@ jobs:
             uv run --locked pytest -q -p randomly --randomly-seed="$seed"
             echo "::endgroup::"
           done
+
+  eval-harness:
+    name: Eval gate (harness tier, PR base vs head)
+    runs-on: ubuntu-latest
+    steps:
+      # The baseline is the PR's base commit, not the latest main artifact: a
+      # PR branched before an improvement landed on main would otherwise be
+      # blamed for not having it, and artifacts expire. depth 0 so the base
+      # SHA is present for the worktree below.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked --python 3.12
+      # A run that errors on a case still writes its results; the compare
+      # step is the gate (strict fails any case that errors in head only),
+      # so the run's own exit code is reported, not acted on.
+      - name: Run the harness tier on the head
+        run: |
+          uv run --locked parsec eval run evals/cases --tier harness \
+            --label "head ${{ github.sha }}" --out "$RUNNER_TEMP/head.json" \
+            || echo "::warning::harness run on head exited $?"
+      - name: Run the harness tier on the PR base
+        id: base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
+          if [ ! -d "$RUNNER_TEMP/base/evals/cases" ]; then
+            echo "Base $BASE_SHA has no evals/cases: nothing to compare against (bootstrap PR)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cd "$RUNNER_TEMP/base"
+          uv sync --locked --python 3.12
+          uv run --locked parsec eval run evals/cases --tier harness \
+            --label "base $BASE_SHA" --out "$RUNNER_TEMP/base.json" \
+            || echo "::warning::harness run on base exited $?"
+      # Deterministic tier, so any per-case move the wrong way is real
+      # (--strict). Cases and metrics the PR adds are allowed; removing one
+      # still fails, so a regression cannot hide by deleting its case.
+      - name: Compare base with head
+        if: github.event_name == 'pull_request' && steps.base.outputs.skip != 'true'
+        run: |
+          uv run --locked parsec eval compare "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" \
+            --strict --allow-added
+      - name: Keep main's results
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-harness-${{ github.sha }}
+          path: ${{ runner.temp }}/head.json
+          if-no-files-found: error

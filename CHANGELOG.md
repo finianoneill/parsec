@@ -42,6 +42,13 @@
   published scorer (number, list and string comparisons), 1 or 0. A run with
   no final answer scores 0. Results files gain the `exact_match` axis; it is
   empty for cases without a gold answer.
+- **An eval gate in CI.** `parsec eval compare` gains `--strict`, which fails
+  on any per-case mechanical score that moved the wrong way, however little,
+  and on a case that errors only in the newer run; and `--allow-added`, which
+  lets cases, metrics and scores the newer run adds through while anything it
+  dropped still fails. A new CI job, `eval-harness`, runs the harness tier on
+  each pull request's head and base commit and compares them with both. It
+  needs no keys. Pushes to `main` keep their results as an artifact.
 
 ## 0.2.1 — 2026-11-29
 
