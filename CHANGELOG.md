@@ -70,7 +70,10 @@
   sessions and `--dry-run` to preview sessions, row counts, blobs, hosts and
   replayability without writing. `parsec eval export-case` refuses an unscoped
   `data/` directory holding more than one session unless `--full-archive` is
-  given.
+  given. Only declared `*_blob` fields count as blob references, cache rows
+  come from the session's own fetches, and the preview reports a missing
+  answer or a search-cache entry since replaced by another run as not
+  replayable. A failed `--force` export keeps the previous corpus.
 - **Signed numbers and grouped decimals.** New sessions reject a premise
   that cites `12,400` for `-12,400`, `3,260.5` for `3,260.9` or `$3.5B` for
   `$3.9B`. Intake keeps

@@ -221,11 +221,15 @@ def _scoped_rows(
     if table == "search_cache":
         if not closure.search_keys:
             return []
-        return [
-            row
-            for row in conn.execute("SELECT * FROM search_cache ORDER BY rowid").fetchall()
-            if (row["provider"], row["query_norm"]) in closure.search_keys
-        ]
+        search_keys = sorted(closure.search_keys)
+        pairs = ",".join("(?,?)" for _ in search_keys)
+        return list(
+            conn.execute(
+                f"SELECT * FROM search_cache WHERE (provider, query_norm) IN (VALUES {pairs})"
+                " ORDER BY rowid",
+                [v for key in search_keys for v in key],
+            ).fetchall()
+        )
     if table == "robots_cache":
         if not closure.robots_domains:
             return []
@@ -254,6 +258,37 @@ def list_session_ids(data_dir: Path) -> list[str]:
         conn.close()
 
 
+class MultipleSessionsError(PortableCorpusError):
+    """An unscoped export found more than one session without full_archive."""
+
+    def __init__(self, data_dir: Path, sessions: Sequence[str]):
+        self.sessions = list(sessions)
+        super().__init__(
+            f"{data_dir} holds {len(self.sessions)} sessions ({', '.join(self.sessions)}); "
+            "refusing unscoped export"
+        )
+
+
+def _publish(staging: Path, corpus_dir: Path) -> None:
+    """Move a finished staging directory to `corpus_dir`. A corpus already
+    there is moved aside first and deleted only once the new one is in place;
+    if the rename fails it is moved back, so a failed replace never loses it."""
+    if not corpus_dir.exists():
+        staging.rename(corpus_dir)
+        return
+    backup = corpus_dir.parent / f".{corpus_dir.name}.replaced"
+    if backup.exists():
+        shutil.rmtree(backup)  # debris from a replace that was killed
+    corpus_dir.rename(backup)
+    try:
+        staging.rename(corpus_dir)
+    except BaseException:
+        backup.rename(corpus_dir)
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    shutil.rmtree(backup, ignore_errors=True)
+
+
 def _export_staged(
     data_dir: Path,
     corpus_dir: Path,
@@ -261,6 +296,7 @@ def _export_staged(
     session_ids: Sequence[str] | None,
     include_parents: bool,
     force: bool,
+    full_archive: bool = True,
 ) -> CorpusSummary:
     db_path = data_dir / DB_FILE
     if not db_path.is_file():
@@ -290,6 +326,16 @@ def _export_staged(
             # events in the corpus without their session row.
             conn.execute("BEGIN")
             try:
+                if session_ids is None and not full_archive:
+                    # Counted inside the export's own snapshot: a session
+                    # committed after a separate pre-check would otherwise
+                    # be exported anyway.
+                    sessions = [
+                        str(r["session_id"])
+                        for r in conn.execute("SELECT session_id FROM sessions ORDER BY rowid")
+                    ]
+                    if len(sessions) > 1:
+                        raise MultipleSessionsError(data_dir, sessions)
                 if session_ids is not None:
                     blob_store = BlobStore(data_dir / BLOBS_DIR)
                     try:
@@ -334,20 +380,33 @@ def _export_staged(
         shutil.rmtree(staging, ignore_errors=True)
         raise
 
-    if corpus_dir.exists():
-        shutil.rmtree(corpus_dir)
-    staging.rename(corpus_dir)
+    _publish(staging, corpus_dir)
     return CorpusSummary({t: m["rows"] for t, m in manifest_tables.items()}, blobs)
 
 
-def export_corpus(data_dir: Path, corpus_dir: Path, force: bool = False) -> CorpusSummary:
+def export_corpus(
+    data_dir: Path,
+    corpus_dir: Path,
+    force: bool = False,
+    *,
+    full_archive: bool = True,
+) -> CorpusSummary:
     """Write `data_dir` (parsec.db + blobs/) as a text corpus at `corpus_dir`.
 
-    The corpus is built in a sibling staging directory and moved into place
-    only once every table, every blob and the manifest are written, so a
-    failed export leaves whatever was at `corpus_dir` exactly as it was."""
+    The corpus is built in a sibling staging directory and published only once
+    every table, every blob and the manifest are written. On replace (`force`)
+    the previous corpus is moved aside, the staged one renamed into place, and
+    the previous one deleted only after that rename succeeds (it is moved back
+    if the rename fails). A failed export therefore never loses the corpus
+    that was at `corpus_dir`. With `full_archive=False`, raises
+    `MultipleSessionsError` if the export snapshot holds more than one session."""
     return _export_staged(
-        data_dir, corpus_dir, session_ids=None, include_parents=False, force=force
+        data_dir,
+        corpus_dir,
+        session_ids=None,
+        include_parents=False,
+        force=force,
+        full_archive=full_archive,
     )
 
 
@@ -360,7 +419,8 @@ def export_session_corpus(
     force: bool = False,
 ) -> CorpusSummary:
     """Write only `session_ids` and the rows/blobs they reference from
-    `data_dir` as a text corpus at `corpus_dir`, staged atomically."""
+    `data_dir` as a text corpus at `corpus_dir`. Staged and published like
+    `export_corpus`: a failed export never loses a corpus already there."""
     if not session_ids:
         raise PortableCorpusError("at least one session_id is required for scoped export")
     return _export_staged(

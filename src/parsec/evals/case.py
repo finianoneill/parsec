@@ -202,6 +202,13 @@ def make_case_from_session(
 
     if (case_dir / CASE_FILE).exists():
         raise FileExistsError(f"case already exists: {case_dir}")
+    if (case_dir / DATA_DIR / "parsec.db").exists():
+        # copy_corpus prefers a built data/ over corpus/, so an eval would
+        # run against that database instead of the scoped session.
+        raise FileExistsError(
+            f"{case_dir / DATA_DIR} already holds a database; it would override "
+            f"the scoped {CORPUS_DIR}/ — choose an empty destination"
+        )
 
     if session_id is None:
         sessions = list_session_ids(source_data_dir)
@@ -215,6 +222,12 @@ def make_case_from_session(
 
     created_dir = not case_dir.exists()
     case_dir.mkdir(parents=True, exist_ok=True)
+    # Paths this attempt may create; on failure only those are removed, so a
+    # retry into an existing destination is not blocked by a half-made case.
+    preexisting = {
+        path: path.exists()
+        for path in (case_dir / CORPUS_DIR, case_dir / FIXTURES_FILE, case_dir / CASE_FILE)
+    }
     try:
         export_session_corpus(
             source_data_dir,
@@ -228,5 +241,13 @@ def make_case_from_session(
     except BaseException:
         if created_dir:
             shutil.rmtree(case_dir, ignore_errors=True)
+        else:
+            for path, existed in preexisting.items():
+                if existed or not path.exists():
+                    continue
+                if path.is_dir():
+                    shutil.rmtree(path, ignore_errors=True)
+                else:
+                    path.unlink(missing_ok=True)
         raise
     return case

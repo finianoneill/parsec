@@ -22,6 +22,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from parsec.models.events import EventType
+from parsec.models.tools import SearchBroadInput
 from parsec.retrieval.search_provider import normalize_query
 from parsec.store.blobs import BlobStore
 
@@ -66,26 +67,22 @@ def _placeholders(n: int) -> str:
     return ",".join("?" for _ in range(n))
 
 
-def _walk_json_shas(
-    value: Any,
-    candidates: set[str],
-    required: set[str],
-    *,
-    key: str | None = None,
-) -> None:
-    """Collect every 64-hex string in a decoded JSON payload; values stored
-    under `*_blob` keys are also recorded as required blobs."""
+def _walk_blob_refs(value: Any, required: set[str], *, key: str | None = None) -> None:
+    """Collect blob SHAs from a decoded JSON payload.
+
+    Only values stored under a declared blob-reference field (a key ending in
+    `_blob`: `request_blob`, `response_blob`, `full_blob`, `answer_blob`, ...)
+    count. A free-text field such as the SESSION_STARTED query that happens
+    to look like a SHA must never pull an unrelated blob into the export."""
     if isinstance(value, str):
-        if _SHA_RE.fullmatch(value):
-            candidates.add(value)
-            if key is not None and key.endswith("_blob"):
-                required.add(value)
+        if key is not None and key.endswith("_blob") and _SHA_RE.fullmatch(value):
+            required.add(value)
     elif isinstance(value, dict):
         for k, v in value.items():
-            _walk_json_shas(v, candidates, required, key=k if isinstance(k, str) else None)
+            _walk_blob_refs(v, required, key=k if isinstance(k, str) else None)
     elif isinstance(value, list):
         for item in value:
-            _walk_json_shas(item, candidates, required)
+            _walk_blob_refs(item, required, key=key)
 
 
 def _host_of(url: str | None) -> str | None:
@@ -177,13 +174,17 @@ def session_closure(
     included_sessions = tuple(str(r["session_id"]) for r in session_rows)
     excluded_parents = tuple(p for p in discovered_parents if p not in included_set)
 
-    candidate_blobs: set[str] = set()
     required_blobs: set[str] = set()
     referenced_doc_hashes: set[str] = set()
     referenced_span_ids: set[str] = set()
     referenced_search_keys: set[tuple[str, str]] = set()
     domains: set[str] = set()
     fetch_records: dict[str, tuple[str, str, str]] = {}  # cache_key -> (url, doc_hash, mode)
+    fetch_urls: dict[str, str] = {}  # doc_hash -> URL this scope's own fetch recorded
+    # (session_id, tool_use_id) -> search_broad input, to pair with its result.
+    search_intents: dict[tuple[str, str], tuple[str, str, int]] = {}
+    # (provider, query_norm, k, full_blob) for every successful search_broad call.
+    search_results: list[tuple[str, str, int, str]] = []
     replay_issues: list[str] = []
 
     session_providers: dict[str, str] = {}
@@ -191,8 +192,11 @@ def session_closure(
         sid = str(srow["session_id"])
         ans = srow["answer_blob"]
         if isinstance(ans, str) and _SHA_RE.fullmatch(ans):
-            candidate_blobs.add(ans)
             required_blobs.add(ans)
+        else:
+            # run_replay compares answer blobs; with none recorded it cannot
+            # verify the replay whatever else the export carries.
+            replay_issues.append(f"session {sid} has no recorded answer")
         try:
             cfg = json.loads(srow["config_json"])
         except ValueError:
@@ -218,7 +222,7 @@ def session_closure(
             payload = json.loads(ev["payload_json"])
         except ValueError:
             continue
-        _walk_json_shas(payload, candidate_blobs, required_blobs)
+        _walk_blob_refs(payload, required_blobs)
         if not isinstance(payload, dict):
             continue
         etype = ev["event_type"]
@@ -229,6 +233,8 @@ def session_closure(
             mode = payload.get("mode")
             if isinstance(dh, str) and dh:
                 referenced_doc_hashes.add(dh)
+                if isinstance(url, str) and url:
+                    fetch_urls.setdefault(dh, url)
                 if isinstance(ck, str) and ck and isinstance(url, str) and url:
                     fetch_records[ck] = (
                         url,
@@ -246,7 +252,25 @@ def session_closure(
             inp = payload.get("input")
             if isinstance(inp, dict) and isinstance(inp.get("query"), str):
                 provider = session_providers.get(str(ev["session_id"]), "fixture")
-                referenced_search_keys.add((provider, normalize_query(inp["query"])))
+                q_norm = normalize_query(inp["query"])
+                referenced_search_keys.add((provider, q_norm))
+                tool_use_id = payload.get("tool_use_id")
+                if isinstance(tool_use_id, str):
+                    try:
+                        k = SearchBroadInput.model_validate(inp).k
+                    except ValueError:
+                        k = None
+                    if k is not None:
+                        search_intents[(str(ev["session_id"]), tool_use_id)] = (
+                            provider,
+                            q_norm,
+                            k,
+                        )
+        elif etype == EventType.TOOL_RESULT.value and payload.get("ok"):
+            intent = search_intents.get((str(ev["session_id"]), str(payload.get("tool_use_id"))))
+            full_blob = payload.get("full_blob")
+            if intent is not None and isinstance(full_blob, str):
+                search_results.append((*intent, full_blob))
 
     # Walk nodes and edges.
     for node in conn.execute(
@@ -258,7 +282,7 @@ def session_closure(
             payload = json.loads(node["payload_json"])
         except ValueError:
             continue
-        _walk_json_shas(payload, candidate_blobs, required_blobs)
+        _walk_blob_refs(payload, required_blobs)
         if not isinstance(payload, dict):
             continue
         if node["node_type"] == "SourceSpan":
@@ -286,7 +310,7 @@ def session_closure(
             payload = json.loads(edge["payload_json"])
         except ValueError:
             continue
-        _walk_json_shas(payload, candidate_blobs, required_blobs)
+        _walk_blob_refs(payload, required_blobs)
 
     if referenced_span_ids:
         span_list = sorted(referenced_span_ids)
@@ -298,7 +322,7 @@ def session_closure(
 
     # Resolve documents.
     doc_hashes_set: set[str] = set()
-    doc_meta: dict[str, tuple[str, str]] = {}  # doc_hash -> (url, fetched_ts)
+    doc_fetched_ts: dict[str, str] = {}
     if referenced_doc_hashes:
         dh_list = sorted(referenced_doc_hashes)
         for drow in conn.execute(
@@ -308,58 +332,80 @@ def session_closure(
         ):
             dh = str(drow["doc_hash"])
             doc_hashes_set.add(dh)
-            doc_meta[dh] = (str(drow["url"]), str(drow["fetched_ts"]))
+            doc_fetched_ts[dh] = str(drow["fetched_ts"])
             host = _host_of(str(drow["url"]))
             if host:
                 domains.add(host)
             for col in ("raw_blob", "text_blob"):
                 sha = drow[col]
                 if isinstance(sha, str) and _SHA_RE.fullmatch(sha):
-                    candidate_blobs.add(sha)
                     required_blobs.add(sha)
 
     missing_doc_hashes = frozenset(referenced_doc_hashes - doc_hashes_set)
     if missing_doc_hashes:
         replay_issues.append(f"{len(missing_doc_hashes)} referenced document(s) missing")
 
-    # Resolve cache_index rows pointing to included documents, plus fallback
-    # rows for URLs this session fetched whose shared cache_index entry was
-    # later overwritten by another session.
+    # Resolve cache_index rows by the cache keys this scope's own fetches
+    # recorded (never by doc_hash: identical bytes fetched by another session
+    # from another URL share the hash but not the key). A live row is reused
+    # only when it still maps the key to the document this scope recorded;
+    # otherwise — overwritten by a later re-fetch, or gone — one row is
+    # synthesized from the recorded fetch.
     cache_keys_set: set[str] = set()
-    if doc_hashes_set:
-        dh_list = sorted(doc_hashes_set)
-        for crow in conn.execute(
-            f"SELECT cache_key FROM cache_index WHERE doc_hash IN ({_placeholders(len(dh_list))})",
-            dh_list,
-        ):
-            cache_keys_set.add(str(crow["cache_key"]))
-
     synthesized: list[dict[str, Any]] = []
     for ck, (url, dh, mode) in fetch_records.items():
-        if ck in cache_keys_set or dh not in doc_hashes_set:
+        if dh not in doc_hashes_set:
             continue
-        doc_url, fetched_ts = doc_meta[dh]
+        crow = conn.execute(
+            "SELECT doc_hash FROM cache_index WHERE cache_key=?", (ck,)
+        ).fetchone()
+        if crow is not None and str(crow["doc_hash"]) == dh:
+            cache_keys_set.add(ck)
+            continue
         synthesized.append(
             {
                 "cache_key": ck,
-                "url": doc_url or url,
+                "url": url,
                 "doc_hash": dh,
-                "fetched_ts": fetched_ts,
+                "fetched_ts": doc_fetched_ts[dh],
                 "mode": mode,
             }
         )
 
-    # Resolve search_cache rows.
+    # Resolve search_cache rows. A row's presence does not prove replay: a
+    # later search for the same query replaces its hits. Each recorded
+    # search_broad result (its full_blob) must match what the row now serves.
     present_search_keys: set[tuple[str, str]] = set()
+    cached_hits: dict[tuple[str, str], list[Any]] = {}
     for provider, q_norm in sorted(referenced_search_keys):
         row = conn.execute(
-            "SELECT 1 FROM search_cache WHERE provider=? AND query_norm=?",
+            "SELECT response_json FROM search_cache WHERE provider=? AND query_norm=?",
             (provider, q_norm),
         ).fetchone()
         if row is not None:
             present_search_keys.add((provider, q_norm))
+            try:
+                hits = json.loads(row["response_json"])
+            except ValueError:
+                hits = None
+            cached_hits[(provider, q_norm)] = hits if isinstance(hits, list) else []
         elif provider != "fixture":
             replay_issues.append(f"search_cache missing {provider}:{q_norm}")
+    unverified_search: set[tuple[str, str]] = set()
+    for provider, q_norm, k, full_blob in search_results:
+        # The fixture provider is never served from search_cache on replay.
+        if provider == "fixture" or (provider, q_norm) not in cached_hits:
+            continue
+        try:
+            recorded = json.loads(blobs.get_text(full_blob)).get("hits")
+        except (OSError, ValueError, AttributeError):
+            recorded = None
+        if recorded != cached_hits[(provider, q_norm)][:k]:
+            unverified_search.add((provider, q_norm))
+    for provider, q_norm in sorted(unverified_search):
+        replay_issues.append(
+            f"search_cache {provider}:{q_norm} no longer holds the hits this session saw"
+        )
 
     # Resolve robots_cache rows.
     present_robots_domains: set[str] = set()
@@ -372,9 +418,7 @@ def session_closure(
             present_robots_domains.add(str(rrow["domain"]))
 
     # Resolve blobs.
-    present_blobs = frozenset(
-        sha for sha in (candidate_blobs | required_blobs) if blobs.exists(sha)
-    )
+    present_blobs = frozenset(sha for sha in required_blobs if blobs.exists(sha))
     missing_blobs = frozenset(sha for sha in required_blobs if not blobs.exists(sha))
     if missing_blobs:
         replay_issues.append(f"{len(missing_blobs)} referenced blob(s) missing")

@@ -10,6 +10,7 @@ import os
 import re
 import select
 import signal
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -1294,31 +1295,29 @@ def cmd_eval(args) -> int:
 def _eval_port_case(args) -> int:
     from parsec.evals.case import CORPUS_DIR, DATA_DIR
     from parsec.store.portable import (
+        MultipleSessionsError,
         PortableCorpusError,
         export_corpus,
         import_corpus,
-        list_session_ids,
     )
 
     try:
         if args.eval_command == "export-case":
             source = args.case_data_dir or args.case_dir / DATA_DIR
             dest = args.out or args.case_dir / CORPUS_DIR
-            if not args.full_archive:
-                sessions = list_session_ids(source)
-                if len(sessions) > 1:
-                    console.print(
-                        f"[red]{source} holds {len(sessions)} sessions "
-                        f"({', '.join(sessions)}); refusing unscoped export — "
-                        "pass --full-archive to export all of them, or use "
-                        "'parsec eval make-case <session>' for one session[/red]"
-                    )
-                    return EXIT_USAGE
-            summary = export_corpus(source, dest, force=args.force)
+            summary = export_corpus(
+                source, dest, force=args.force, full_archive=args.full_archive
+            )
         else:
             source = args.corpus or args.case_dir / CORPUS_DIR
             dest = args.case_data_dir or args.case_dir / DATA_DIR
             summary = import_corpus(source, dest)
+    except MultipleSessionsError as exc:
+        console.print(
+            f"[red]{exc} — pass --full-archive to export all of them, or use "
+            "'parsec eval make-case <session>' for one session[/red]"
+        )
+        return EXIT_USAGE
     except PortableCorpusError as exc:
         console.print(f"[red]{exc}[/red]")
         return EXIT_USAGE
@@ -1560,16 +1559,33 @@ def _eval_make_case(args) -> int:
     from parsec.store.scope import session_closure
 
     clock = RealClock()
-    conn, blobs = _open(args.data_dir)
+    if args.dry_run:
+        # A preview never writes: no database or blob dir is created, and
+        # the database is neither migrated nor locked for writing.
+        db_path = args.data_dir / "parsec.db"
+        if not db_path.is_file():
+            console.print(f"[red]no database at {db_path}[/red]")
+            return EXIT_USAGE
+        conn = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        blobs = BlobStore(args.data_dir / "blobs", create=False)
+    else:
+        conn, blobs = _open(args.data_dir)
     try:
         row = SessionStore(conn, clock).get(args.session_id)
         if row is None:
             console.print(f"[red]unknown session {args.session_id}[/red]")
             return EXIT_USAGE
         if args.dry_run:
-            closure = session_closure(
-                conn, blobs, [args.session_id], include_parents=args.include_parents
-            )
+            # One read snapshot, as the export uses: event counts and the
+            # documents/blobs/hosts walked from them cannot disagree.
+            conn.execute("BEGIN")
+            try:
+                closure = session_closure(
+                    conn, blobs, [args.session_id], include_parents=args.include_parents
+                )
+            finally:
+                conn.execute("ROLLBACK")
             console.print(f"sessions ({len(closure.sessions)}): {', '.join(closure.sessions)}")
             if closure.excluded_parents:
                 console.print(
