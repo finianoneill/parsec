@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from rich.text import Text
 
 import parsec.cli as cli
 import parsec.config as config_module
@@ -219,6 +220,14 @@ def test_a_script_the_run_does_not_finish_is_an_error(tmp_path):
     assert result.error == "script replies never requested: writer (1)"
 
 
+def _plain(out: str) -> str:
+    """Console output as one line of plain text. Under FORCE_COLOR rich
+    colours each wrapped line separately, so escape codes land between the
+    words on either side of a wrap, and where it wraps depends on the length
+    of the temp path in the message."""
+    return " ".join(Text.from_ansi(out).plain.split())
+
+
 def _run_one_dir(case_dir: Path, workdir: Path) -> dict:
     run = asyncio.run(run_harness_cases([case_dir], workdir, RealClock()))
     return {r.case_id: r for r in run.results}
@@ -237,4 +246,4 @@ def test_tiers_select_which_cases_run(tmp_path, capsys):
          "--out", str(tmp_path / "out.json")]
     )
     assert code == cli.EXIT_USAGE and not (tmp_path / "out.json").exists()
-    assert "runs in the harness tier" in capsys.readouterr().out.replace("\n", " ")
+    assert "runs in the harness tier" in _plain(capsys.readouterr().out)
