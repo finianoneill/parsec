@@ -15,6 +15,8 @@ Workstreams (see the remediation design brief):
        word order
   WS3  any transform_note exempts every number in a premise
   E2   intake drops signs and the fractional part of grouped decimals
+  E8   make_case_from_session copies the whole data directory, leaking
+       unrelated sessions and blobs into exported cases
   G1   intake merges premises that differ by one content word, or by a
        subject/object swap in a long sentence (claim_credence 3)
 
@@ -422,3 +424,127 @@ async def test_e2_current_verification_accepts_equal_decimal_values(intake_over,
     args = ["verify", config.session_id, "--data-dir", str(config.data_dir), "--json"]
     assert cli.main(args) == cli.EXIT_OK
     assert json.loads(capsys.readouterr().out)["violations"] == []
+
+
+# -- E8: case creation and export scope ---------------------------------------
+
+
+def _seed_unrelated_session(data_dir, marker: str) -> str:
+    """Add a second, unrelated session whose query, document, span, caches and
+    blobs all carry `marker`."""
+    from parsec.config import RealClock, RunConfig
+    from parsec.store.blobs import BlobStore
+    from parsec.store.documents import DocumentStore
+    from parsec.store.event_log import EventLog
+    from parsec.store.sessions import SessionStore
+    from parsec.store.spans import SpanStore
+
+    conn = open_db(data_dir / "parsec.db")
+    blobs = BlobStore(data_dir / "blobs")
+    clock = RealClock()
+    other_id = "unrelated-session-b"
+    other_cfg = RunConfig(session_id=other_id, query=f"Unrelated query {marker}")
+    sessions = SessionStore(conn, clock)
+    sessions.create(other_cfg)
+
+    raw = f"<html><body>Secret text {marker}</body></html>".encode()
+    doc_hash = ids.doc_hash(raw)
+    blobs.put(raw)
+    text = f"Secret extracted text {marker}"
+    text_blob = blobs.put(text)
+    url = f"https://secret.example/{marker}"
+    docs = DocumentStore(conn, clock)
+    docs.put_document(doc_hash, url, "text/html", 200, len(raw), text_blob, {"title": marker})
+    docs.cache_put(ids.cache_key(url), url, doc_hash, "record")
+    SpanStore(conn).put_spans(doc_hash, [(ids.span_id(doc_hash, 0, len(text)), 0, len(text), text)])
+
+    ev = EventLog(conn, clock)
+    ev.append(
+        other_id, "tool:fetch", EventType.FETCH_PERFORMED,
+        {"cache_key": ids.cache_key(url), "doc_hash": doc_hash, "url": url,
+         "status_code": 200, "outcome": "ok"},
+    )
+    ans_blob = blobs.put(f"Secret answer {marker}")
+    sessions.finish(other_id, "done", ans_blob)
+    conn.execute(
+        "INSERT OR REPLACE INTO search_cache (provider, query_norm, fetched_ts, response_json)"
+        " VALUES (?,?,?,?)",
+        ("brave", f"secret {marker}", "2026-01-01T00:00:00+00:00",
+         json.dumps([{"title": marker, "url": url, "snippet": marker, "rank": 1}])),
+    )
+    conn.execute(
+        "INSERT OR REPLACE INTO robots_cache (domain, fetched_ts, robots_txt) VALUES (?,?,?)",
+        ("secret.example", "2026-01-01T00:00:00+00:00", f"# {marker}\nUser-agent: *\nAllow: /\n"),
+    )
+    conn.commit()
+    conn.close()
+    return other_id
+
+
+def test_e8_case_contains_only_its_session(tmp_path, capsys):
+    """Making a case from session A must export only session A and its
+    referenced records/blobs — never an unrelated session B in the same
+    data directory."""
+    import asyncio
+
+    from parsec.config import RealClock
+    from parsec.evals.case import copy_corpus
+    from parsec.replay import run_replay
+    from parsec.store.blobs import BlobStore
+
+    data_dir = tmp_path / "data"
+    assert cli.main(["demo", "--data-dir", str(data_dir)]) == cli.EXIT_OK
+    conn = open_db(data_dir / "parsec.db")
+    session_a = conn.execute("SELECT session_id FROM sessions").fetchone()["session_id"]
+    conn.close()
+
+    marker = "E8-SECRET-MARKER-9f3a"
+    _seed_unrelated_session(data_dir, marker)
+    fixtures = tmp_path / "queries.json"
+    fixtures.write_text("{}\n", encoding="utf-8")
+    case_dir = tmp_path / "case-a"
+    capsys.readouterr()
+
+    code = cli.main(
+        [
+            "eval", "make-case", session_a,
+            "--data-dir", str(data_dir),
+            "--fixtures", str(fixtures),
+            "--out", str(case_dir),
+        ]
+    )
+    assert code == cli.EXIT_OK
+    assert (case_dir / "corpus" / "manifest.json").is_file()
+    assert not (case_dir / "data").exists()
+
+    marker_bytes = marker.encode("utf-8")
+    leaks = [
+        str(p.relative_to(case_dir))
+        for p in sorted(case_dir.rglob("*"))
+        if p.is_file() and marker_bytes in p.read_bytes()
+    ]
+    assert leaks == []
+
+    rebuilt = copy_corpus(case_dir, tmp_path / "rebuilt")
+    rebuilt_conn = open_db(rebuilt / "parsec.db")
+    try:
+        outcome = asyncio.run(
+            run_replay(rebuilt_conn, BlobStore(rebuilt / "blobs"), RealClock(), session_a)
+        )
+        assert outcome.verified, outcome.first_divergence
+    finally:
+        rebuilt_conn.close()
+
+
+def test_e8_export_case_refuses_unscoped_multi_session_data(tmp_path, capsys):
+    """`eval export-case` on an old-style case whose data/ holds more than one
+    session must refuse unless --full-archive is passed."""
+    case_dir = tmp_path / "old-case"
+    data_dir = case_dir / "data"
+    assert cli.main(["demo", "--data-dir", str(data_dir)]) == cli.EXIT_OK
+    _seed_unrelated_session(data_dir, "E8-UNSCOPED-MARKER")
+    capsys.readouterr()
+
+    code = cli.main(["eval", "export-case", str(case_dir)])
+    assert code == cli.EXIT_USAGE
+    assert not (case_dir / "corpus").exists()

@@ -16,9 +16,10 @@ from parsec.canonical import sha256_hex
 
 
 class BlobStore:
-    def __init__(self, root: Path | str):
+    def __init__(self, root: Path | str, *, create: bool = True):
         self.root = Path(root)
-        self.root.mkdir(parents=True, exist_ok=True)
+        if create:
+            self.root.mkdir(parents=True, exist_ok=True)
 
     def _path(self, sha: str) -> Path:
         return self.root / sha[:2] / sha

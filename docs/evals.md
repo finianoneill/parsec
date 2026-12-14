@@ -52,6 +52,8 @@ Cases also carry `claim_labels` (true or false per report claim, set independent
 
 The same cases run with a real model too: `--tier live` (the default) runs them over their frozen corpus like any other case. A case declares the tiers it supports in `tiers`; one made with `eval make-case` is live-only.
 
+**Creating and exporting cases.** `parsec eval make-case <session>` walks from the chosen session to the rows and blobs it references (`events`, `nodes`, `edges`, `coverage`, `notebook`, `ledger`, `documents`, `cache_index`, `spans`, matching `search_cache` and `robots_cache` entries, and blobs) and writes a portable `corpus/` directly — unrelated sessions in the same `data/` directory are never copied. Parent sessions referenced by a refresh or fork are listed and excluded unless `--include-parents` is given; `--dry-run` previews the sessions, table counts, blobs, hosts and whether the export is replayable without writing anything. On an older case that still carries a binary `data/` directory, `parsec eval export-case` refuses to export more than one session unless `--full-archive` is explicitly passed.
+
 ## The CI gate
 
 Every pull request runs the harness tier twice, on the PR's head and on its base commit (checked out in a worktree), and compares the two:
