@@ -353,3 +353,42 @@ async def test_g1_contradicting_sources_can_be_recorded_as_a_conflict(intake_ove
     for premise in (p_rose, p_fell):
         assert report.nodes[premise].conflicted
         assert report.nodes[premise].credence < alone
+
+
+# -- E2: quantity matching at premise intake ----------------------------------
+
+
+@pytest.mark.xfail(strict=True, reason="E2")
+async def test_e2_signed_figure_is_not_contained_in_unsigned(intake_over, config):
+    record, dag, (span,) = intake_over("Marlow recorded a change of 12,400 units.")
+    result, = await record({"text": "Marlow recorded a change of -12,400 units.",
+                            "span_refs": [span]})
+    assert "'-12400'" in result.get("error", "")
+    assert not dag.nodes_for_session(config.session_id, tier=1)
+
+
+@pytest.mark.xfail(strict=True, reason="E2")
+async def test_e2_grouped_decimals_differ(intake_over, config):
+    # The dedup tokeniser already sees different fractional digits. It is
+    # containment that currently accepts the wrong value here.
+    record, dag, (span,) = intake_over("Marlow recorded a change of 3,260.5 units.")
+    result, = await record({"text": "Marlow recorded a change of 3,260.9 units.",
+                            "span_refs": [span]})
+    assert "'3260.9'" in result.get("error", "")
+    assert not dag.nodes_for_session(config.session_id, tier=1)
+
+
+@pytest.mark.xfail(strict=True, reason="E2")
+@pytest.mark.parametrize("same_batch", [True, False])
+async def test_e2_negative_and_positive_are_not_merged(intake_over, config, same_batch):
+    first = "Marlow recorded a change of 5 units."
+    second = "Marlow recorded a change of -5 units."
+    record, dag, (a, b) = intake_over(f"{first}\n\n{second}")
+    positive = {"text": first, "span_refs": [a]}
+    negative = {"text": second, "span_refs": [b]}
+    if same_batch:
+        results = await record(positive, negative)
+    else:
+        results = await record(positive) + await record(negative)
+    assert results[0]["premise_id"] != results[1]["premise_id"]
+    assert len(dag.nodes_for_session(config.session_id, tier=1)) == 2
