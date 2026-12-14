@@ -39,7 +39,6 @@ from parsec.gateway.gateway import ModelGateway
 from parsec.loop.agent import OrchestratorLoop
 from parsec.loop.final_answer import CITED_ONLY
 from parsec.loop.status import shortfall
-from parsec.retrieval.embeddings import EmbeddingCache, HashedNgramEmbedder
 from parsec.retrieval.fetcher import USER_AGENT, Fetcher
 from parsec.retrieval.providers import build_search_provider
 from parsec.retrieval.robots import RobotsPolicy
@@ -53,10 +52,7 @@ from parsec.store.notebook import Notebook
 from parsec.store.sessions import SessionStore
 from parsec.store.spans import SpanStore
 from parsec.tools.base import ToolContext, ToolRegistry
-from parsec.tools.fetch import FetchTool
-from parsec.tools.record_premises import RecordPremisesTool
-from parsec.tools.search_broad import SearchBroadTool
-from parsec.tools.search_within import SearchWithinTool
+from parsec.tools.subagent import subagent_tools
 
 console = Console()
 
@@ -503,16 +499,10 @@ def _build_loop(config: RunConfig, conn, blobs: BlobStore, clock: Clock) -> Orch
         documents, blobs, clock, config.cache_mode,
         transport=fetch_transport, robots=robots, user_agent=user_agent,
     )
-    embeddings = EmbeddingCache(conn, HashedNgramEmbedder())
-    tools: list = [
-        FetchTool(fetcher, spans),
-        RecordPremisesTool(dag, spans, documents),
-        SearchWithinTool(spans, embeddings),
-    ]
     provider = build_search_provider(config, conn, clock, transport=fetch_transport)
-    if provider is not None:
-        tools.append(SearchBroadTool(provider))
-    registry = ToolRegistry(tools)
+    registry = ToolRegistry(
+        subagent_tools(config, provider, fetcher, spans, dag, documents)
+    )
     ctx = ToolContext(conn, blobs, event_log, ledger, config, clock)
     return OrchestratorLoop(
         config, gateway, registry, ctx, sessions, dag, spans, documents, coverage, notebook

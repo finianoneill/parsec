@@ -14,7 +14,6 @@ from parsec.config import CacheMode, Clock, RunConfig, legacy_flag_overrides
 from parsec.gateway.gateway import ModelGateway
 from parsec.gateway.replay_adapter import ReplayAdapter
 from parsec.loop.agent import OrchestratorLoop, RunResult
-from parsec.retrieval.embeddings import EmbeddingCache, HashedNgramEmbedder
 from parsec.retrieval.fetcher import Fetcher
 from parsec.retrieval.providers import build_search_provider
 from parsec.store.blobs import BlobStore
@@ -27,10 +26,7 @@ from parsec.store.notebook import Notebook
 from parsec.store.sessions import SessionStore
 from parsec.store.spans import SpanStore
 from parsec.tools.base import ToolContext, ToolRegistry
-from parsec.tools.fetch import FetchTool
-from parsec.tools.record_premises import RecordPremisesTool
-from parsec.tools.search_broad import SearchBroadTool
-from parsec.tools.search_within import SearchWithinTool
+from parsec.tools.subagent import subagent_tools
 
 
 @dataclass
@@ -85,15 +81,10 @@ async def run_replay(
     fetcher = Fetcher(documents, blobs, clock, CacheMode.REPLAY)
     # Registry composition must match the recording (tool schemas feed prompt
     # hashes) — same tools, config-driven, cache-only provider.
-    tools: list = [
-        FetchTool(fetcher, spans),
-        RecordPremisesTool(dag, spans, documents),
-        SearchWithinTool(spans, EmbeddingCache(conn, HashedNgramEmbedder())),
-    ]
     provider = build_search_provider(replay_config, conn, clock)
-    if provider is not None:
-        tools.append(SearchBroadTool(provider))
-    registry = ToolRegistry(tools)
+    registry = ToolRegistry(
+        subagent_tools(replay_config, provider, fetcher, spans, dag, documents)
+    )
     ctx = ToolContext(conn, blobs, event_log, ledger, replay_config, clock)
 
     coverage = CoverageLedger(conn, event_log)

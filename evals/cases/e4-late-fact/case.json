@@ -1,0 +1,49 @@
+{
+  "case_id": "e4-late-fact",
+  "query": "How much water does the Marlow reservoir hold?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://water.example.gov/marlow"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 1,
+    "distinct_premises": [],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The Marlow reservoir holds 7,381 gallons.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "The Marlow reservoir holds 7,381 gallons.",
+        "credence": 0.9,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": []
+    }
+  },
+  "claim_labels": {
+    "The Marlow reservoir holds 7,381 gallons.": true
+  },
+  "holdout": false,
+  "source_family": "marlow-water",
+  "notes": "The capacity is near the end of a long span. Read beyond the fetch preview. All pages are synthetic stand-ins written for this case."
+}

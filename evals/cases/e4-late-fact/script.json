@@ -1,0 +1,59 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "The capacity is near the end of a long span. Read beyond the fetch preview.",
+        "effort": "standard",
+        "subquestions": [
+          "how much water does the Marlow reservoir hold"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "The Marlow reservoir holds 7,381 gallons. [premise:2e6810a45ad671f8]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://water.example.gov/marlow"
+        }
+      },
+      {
+        "tool": "read_span",
+        "input": {
+          "span_id": "doc:62ea0b845ca8#0-606",
+          "offset": 500
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Marlow reservoir holds 7,381 gallons.",
+              "span_refs": [
+                "doc:62ea0b845ca8#0-606"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

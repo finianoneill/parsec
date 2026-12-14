@@ -30,7 +30,6 @@ from parsec.evals.trajectory import TrajectoryMetrics, compute_trajectory
 from parsec.gateway.base import ModelAdapter
 from parsec.gateway.gateway import ModelGateway
 from parsec.loop.agent import OrchestratorLoop
-from parsec.retrieval.embeddings import EmbeddingCache, HashedNgramEmbedder
 from parsec.retrieval.fetcher import Fetcher
 from parsec.retrieval.search_provider import FixtureSearchProvider
 from parsec.store.blobs import BlobStore
@@ -43,10 +42,7 @@ from parsec.store.notebook import Notebook
 from parsec.store.sessions import SessionStore
 from parsec.store.spans import SpanStore
 from parsec.tools.base import ToolContext, ToolRegistry
-from parsec.tools.fetch import FetchTool
-from parsec.tools.record_premises import RecordPremisesTool
-from parsec.tools.search_broad import SearchBroadTool
-from parsec.tools.search_within import SearchWithinTool
+from parsec.tools.subagent import subagent_tools
 
 AdapterFactory = Callable[[RunConfig], ModelAdapter]
 
@@ -239,13 +235,9 @@ async def run_and_score(
 
     gateway = ModelGateway(adapter, event_log, blobs, ledger, config)
     fetcher = Fetcher(documents, blobs, clock, config.cache_mode, transport=transport)
+    provider = FixtureSearchProvider(fixtures)
     registry = ToolRegistry(
-        [
-            FetchTool(fetcher, spans),
-            RecordPremisesTool(dag, spans, documents),
-            SearchWithinTool(spans, EmbeddingCache(conn, HashedNgramEmbedder())),
-            SearchBroadTool(FixtureSearchProvider(fixtures)),
-        ]
+        subagent_tools(config, provider, fetcher, spans, dag, documents)
     )
     ctx = ToolContext(conn, blobs, event_log, ledger, config, clock)
     loop = OrchestratorLoop(

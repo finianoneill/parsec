@@ -260,6 +260,11 @@ def intake(db, blobs, event_log, ledger, sessions, config, clock):
         span_id = ids.span_id(doc_hash, 0, len(text))
         spans.put_spans(doc_hash, [(span_id, 0, len(text), text)])
         span_ids[text] = span_id
+        # Both research streams use the same preloaded documents.
+        for stream in ("sq-1", "sq-2"):
+            with stream_scope(stream):
+                event_log.append(config.session_id, "tool:fetch", EventType.FETCH_PERFORMED,
+                                 {"doc_hash": doc_hash, "status_code": 200, "outcome": "ok"})
     registry = ToolRegistry([RecordPremisesTool(dag, spans, documents)])
     ctx = ToolContext(db, blobs, event_log, ledger, config, clock)
 
@@ -559,6 +564,8 @@ async def test_a_page_archived_before_dates_were_extracted_is_dated_from_its_byt
         )
         span_id = ids.span_id(doc_hash, 0, len(text))
         spans.put_spans(doc_hash, [(span_id, 0, len(text), text)])
+        event_log.append(config.session_id, "tool:fetch", EventType.FETCH_PERFORMED,
+                         {"doc_hash": doc_hash, "status_code": 200, "outcome": "ok"})
         return span_id
 
     old_span = archive("3", "https://a.example/old", raw)

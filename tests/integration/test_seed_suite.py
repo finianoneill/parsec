@@ -83,8 +83,8 @@ def harness_run(tmp_path_factory) -> dict:
             "results": {r["case_id"]: r for r in payload["results"]}}
 
 
-def test_the_suite_is_the_twenty_five_cases_the_builder_defines(builder):
-    assert len(CASE_IDS) == 25
+def test_the_suite_is_the_twenty_six_cases_the_builder_defines(builder):
+    assert len(CASE_IDS) == 26
     assert sorted(CASE_IDS) == sorted(case.case_id for case in builder.build_all())
     for case_dir in CASE_DIRS:
         case = load_case(case_dir)
@@ -157,6 +157,12 @@ def test_case_scores_what_it_expects(case_id, harness_run):
     assert case.expect is not None
     assert harness_run["results"][f"{case_id}@a1"]["status"] == case.expect.verdicts.status
     assert harness_run["results"][f"{case_id}@a2"]["status"] == "rescored"
+
+
+def test_late_fact_script_has_no_failed_tools(harness_run):
+    # The scripted worker would still submit its canned fact if read_span failed.
+    result = harness_run["results"]["e4-late-fact@a1"]
+    assert result["trajectory"]["tool_errors"] == 0
 
 
 def test_every_labeled_claim_is_a_claim_the_scripted_report_makes(harness_run, tmp_path):

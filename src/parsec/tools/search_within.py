@@ -31,6 +31,7 @@ from collections import Counter
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from parsec.config import behaviour_level
 from parsec.models.events import EventType
 from parsec.retrieval.embeddings import EmbeddingCache, cosine
 from parsec.store.event_log import CURRENT_STREAM, EventLog
@@ -52,7 +53,23 @@ class SearchWithinInput(BaseModel):
     k: int = Field(default=5, ge=1, le=10, description="Number of spans to return")
 
 
-def visible_doc_hashes(event_log: EventLog, session_id: str, stream_id: str) -> set[str]:
+VISIBILITY_RULE = (
+    "unknown span or span outside this stream. Only successful fetches by this stream "
+    "or streams that completed before it started "
+    "are visible. Fetch the document first."
+)
+
+
+def visible_documents(ctx: ToolContext) -> set[str]:
+    return visible_doc_hashes(
+        ctx.event_log, ctx.config.session_id, CURRENT_STREAM.get(),
+        successful_only=behaviour_level(ctx.config.span_reading) >= 1,
+    )
+
+
+def visible_doc_hashes(
+    event_log: EventLog, session_id: str, stream_id: str, *, successful_only: bool = False
+) -> set[str]:
     """Documents a stream may search: its own fetches plus those of streams
     that completed before it started. The orchestrator stream (no STARTED
     event of its own) sees every completed stream's fetches."""
@@ -72,7 +89,21 @@ def visible_doc_hashes(event_log: EventLog, session_id: str, stream_id: str) -> 
         for ev in events
         if ev.event_type == EventType.FETCH_PERFORMED
         and (ev.stream_id == stream_id or ev.stream_id in completed)
+        and (
+            not successful_only
+            or (ev.payload.get("outcome") == "ok" and 200 <= ev.payload.get("status_code", 0) < 300)
+        )
     }
+
+
+def matched_preview(text: str, terms: set[str]) -> str:
+    """Center the window on the first whole query token, falling back to the prefix."""
+    match = next((m for m in _TOKEN_RE.finditer(text) if m[0].lower() in terms), None)
+    center = (match.start() + match.end()) // 2 if match else 0
+    start = max(0, min(center - 100, len(text) - 200))
+    end = start + 200
+    preview = " ".join(text[start:end].split())
+    return ("…" if start else "") + preview + ("…" if end < len(text) else "")
 
 
 def bm25_rank(query: str, rows: list[tuple[str, str]]) -> list[str]:
@@ -141,13 +172,18 @@ class SearchWithinTool:
             return full, "no matching spans in the fetched corpus — fetch more sources first"
         text_by_id = dict(rows)
         lines = []
+        terms = set(_TOKEN_RE.findall(input.query.lower()))
         for span_id in fused:
-            preview = " ".join(text_by_id.get(span_id, "")[:200].split())
+            text = text_by_id[span_id]
+            if behaviour_level(ctx.config.span_reading) >= 1:
+                preview = matched_preview(text, terms)
+            else:
+                preview = " ".join(text[:200].split())
             lines.append(f"[{span_id}] {preview}")
         return full, "\n".join(lines)
 
     def _visible_spans(self, ctx: ToolContext) -> list[tuple[str, str]]:
-        docs = sorted(visible_doc_hashes(ctx.event_log, ctx.config.session_id, CURRENT_STREAM.get()))
+        docs = sorted(visible_documents(ctx))
         rows: list[tuple[str, str]] = []
         for i in range(0, len(docs), _SQL_CHUNK):
             chunk = docs[i : i + _SQL_CHUNK]

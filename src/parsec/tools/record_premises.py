@@ -31,6 +31,7 @@ from parsec.store.documents import DocumentStore
 from parsec.store.event_log import CURRENT_STREAM
 from parsec.store.spans import SpanStore
 from parsec.tools.base import ToolContext
+from parsec.tools.search_within import VISIBILITY_RULE, visible_documents
 from parsec.verify.containment import (
     check_containment,
     check_premise_verbatim,
@@ -345,6 +346,7 @@ class RecordPremisesTool:
         dated = behaviour_level(ctx.config.recency) >= 2
         target = ctx.stream_targets.get(CURRENT_STREAM.get(), NOW) if dated else None
 
+        visible = visible_documents(ctx) if behaviour_level(ctx.config.span_reading) >= 1 else None
         drafts: list[AnyPremiseDraft] = list(input.premises)
         for i, draft in enumerate(drafts):
             if len(draft.text) > PREMISE_MAX_CHARS:
@@ -359,12 +361,16 @@ class RecordPremisesTool:
             missing = []
             for ref in draft.span_refs:
                 row = self.spans.get(ref)
-                if row is None:
+                if row is None or (visible is not None and row["doc_hash"] not in visible):
                     missing.append(ref)
                 else:
                     span_rows.append(row)
             if missing:
-                error = f"unknown span id(s) (never returned by fetch): {', '.join(missing)}"
+                error = (
+                    f"{VISIBILITY_RULE} Offending IDs: {', '.join(missing)}"
+                    if visible is not None
+                    else f"unknown span id(s) (never returned by fetch): {', '.join(missing)}"
+                )
                 results.append({"index": i, "error": error})
                 lines.append(f"REJECTED premise {i}: {error}")
                 continue

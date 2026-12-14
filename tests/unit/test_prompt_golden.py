@@ -35,6 +35,7 @@ from parsec.config import CURRENT_BEHAVIOUR, LEGACY_BEHAVIOUR, RunConfig, behavi
 from parsec.loop import prompts, turns
 from parsec.tools.base import ToolRegistry
 from parsec.tools.fetch import FetchTool
+from parsec.tools.read_span import ReadSpanTool
 from parsec.tools.record_premises import RecordPremisesTool
 from parsec.tools.search_broad import SearchBroadTool
 from parsec.tools.search_within import SearchWithinTool
@@ -133,6 +134,8 @@ def _tool_schemas(config: RunConfig) -> list[dict]:
         cls.__new__(cls)
         for cls in (FetchTool, RecordPremisesTool, SearchWithinTool, SearchBroadTool)
     ]
+    if behaviour_level(config.span_reading) >= 1:
+        tools.append(ReadSpanTool.__new__(ReadSpanTool))
     return ToolRegistry(tools).export_schemas(config)
 
 
@@ -174,7 +177,17 @@ def _actual(behaviour: dict) -> dict[str, str]:
     return {key: value[:16] for key, value in out.items()}
 
 
+GOLDEN_DEV = {
+    **GOLDEN_V0_2_1,
+    "subagent_system": "79509962dd36c692",
+    "tool:read_span": "ff6a8862a8d1c04a",
+    "req:subagent:system": "5db48fd87d8b7bd3",
+    "req:subagent:full": "9b51d7659c30badd",
+}
+
+
 RELEASES = {
+    "dev": (CURRENT_BEHAVIOUR, GOLDEN_DEV),
     "0.1.0": (LEGACY_BEHAVIOUR, GOLDEN),
     "0.2.0": (V0_2_0, GOLDEN_V0_2_0),
     "0.2.1": (V0_2_1, GOLDEN_V0_2_1),

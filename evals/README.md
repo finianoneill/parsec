@@ -1,6 +1,6 @@
 # evals
 
-`cases/` is the seed eval suite: 25 cases that run with no model, no network and no keys.
+`cases/` is the seed eval suite: 26 cases that run with no model, no network and no keys.
 
 ```sh
 uv run parsec eval run evals/cases --tier harness --out results.json

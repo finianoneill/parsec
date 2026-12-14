@@ -306,6 +306,11 @@ def decomposer_system(config: RunConfig) -> str:
     return DECOMPOSER_SYSTEM
 
 
+_SUBAGENT_READ_RULE = (
+    "\nRead a span in full with read_span before recording a premise from text you have not seen."
+)
+
+
 def subagent_system(config: RunConfig) -> str:
     text = SUBAGENT_SYSTEM
     if behaviour_level(config.derivations) >= 2:
@@ -314,6 +319,8 @@ def subagent_system(config: RunConfig) -> str:
         text += _SUBAGENT_DATING_RULE
     if behaviour_level(config.subagent_submit) >= 1:
         text += _SUBAGENT_SUBMIT_RULE
+    if behaviour_level(config.span_reading) >= 1:
+        text += _SUBAGENT_READ_RULE
     return text
 
 
