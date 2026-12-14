@@ -3,6 +3,8 @@ name: CI
 # Keyless and offline by construction: no job here has access to a secret,
 # and the suite runs against scripted models and a recorded web. Live evals
 # (which need API keys and cost money) do not belong in this workflow.
+# Every checkout sets persist-credentials: false: the jobs run code from
+# the PR, and nothing here needs authenticated git.
 
 on:
   pull_request:
@@ -22,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -42,6 +46,8 @@ jobs:
         colour: ["on", "off"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       # Terminal-colour settings have broken tests before (rich honours
       # NO_COLOR even on a forced terminal), so both are exercised. Exactly
       # one variable is set: an empty NO_COLOR still counts as set for some
@@ -69,6 +75,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -88,10 +96,13 @@ jobs:
       # The baseline is the PR's base commit, not the latest main artifact: a
       # PR branched before an improvement landed on main would otherwise be
       # blamed for not having it, and artifacts expire. depth 0 so the base
-      # SHA is present for the worktree below.
+      # SHA is present for the worktree below, which then needs no
+      # authenticated git. The token is not left in the git config, because
+      # the steps below run code from the PR.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
