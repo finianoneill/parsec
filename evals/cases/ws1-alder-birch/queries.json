@@ -1,0 +1,26 @@
+{
+  "Which company acquired the other in the Alder-Birch merger?": [
+    {
+      "title": "first",
+      "url": "https://filings.example.gov/alder-birch",
+      "snippet": "Alder acquired Birch in the merger."
+    },
+    {
+      "title": "second",
+      "url": "https://news.example.org/alder-birch",
+      "snippet": "Birch acquired Alder in the merger."
+    }
+  ],
+  "which company acquired the other in the alder-birch merger": [
+    {
+      "title": "first",
+      "url": "https://filings.example.gov/alder-birch",
+      "snippet": "Alder acquired Birch in the merger."
+    },
+    {
+      "title": "second",
+      "url": "https://news.example.org/alder-birch",
+      "snippet": "Birch acquired Alder in the merger."
+    }
+  ]
+}

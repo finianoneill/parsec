@@ -1,0 +1,57 @@
+{
+  "case_id": "num-percent-change",
+  "query": "By what percentage did the Marlow library's collection grow between 2010 and 2020?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://library.example.gov/marlow/2010",
+    "https://friends-of-marlow.example.org/2020"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "The Marlow library held 40,000 volumes in 2010.",
+        "The Marlow library held 50,000 volumes in 2020."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "finding",
+        "text": "The Marlow library's collection grew 25 percent between 2010 and 2020.",
+        "credence": 0.6,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "The collection grew 25 percent between 2010 and 2020.",
+        "credence": 0.6,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": [
+        "The collection grew 25 percent between 2010 and 2020."
+      ]
+    }
+  },
+  "claim_labels": {
+    "The collection grew 25 percent between 2010 and 2020.": true
+  },
+  "holdout": true,
+  "source_family": "marlow",
+  "notes": "Numeric: a percent change over two counts from pages of different standing. The derived figure is only as good as its weaker input. All pages are synthetic stand-ins written for this case."
+}

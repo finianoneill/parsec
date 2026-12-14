@@ -1,0 +1,3 @@
+{"created_seq":38,"dst_node_id":"sourcespan:c60828d08084278c","edge_id":"0385d63204849091","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-ws3-conversion-a1","src_node_id":"premise:952ca2a5cc46d020"}
+{"created_seq":46,"dst_node_id":"premise:952ca2a5cc46d020","edge_id":"38eec7de54055d0b","edge_type":"computes","payload_json":{},"session_id":"eval-ws3-conversion-a1","src_node_id":"finding:50033fce5c268d8b"}
+{"created_seq":62,"dst_node_id":"finding:50033fce5c268d8b","edge_id":"b33024cfbf17dabb","edge_type":"aggregates","payload_json":{},"session_id":"eval-ws3-conversion-a1","src_node_id":"reportclaim:c2bc147df49f738d"}

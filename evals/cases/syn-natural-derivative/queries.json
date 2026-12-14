@@ -1,0 +1,26 @@
+{
+  "What did the Marlow city council decide about the Ferry Street bridge?": [
+    {
+      "title": "wire",
+      "url": "https://wire.example.org/marlow-bridge",
+      "snippet": "The Marlow city council voted on Tuesday to close the Ferry Street bridge for repairs after engineers found cracks in two of its steel supports."
+    },
+    {
+      "title": "blog",
+      "url": "https://marlowwatch.blogspot.com/bridge-closing",
+      "snippet": "So the Ferry Street bridge is shutting. Our council decided this week that it has to close while the damaged supports get fixed, according to the wire report."
+    }
+  ],
+  "what did the marlow city council decide about the ferry street bridge": [
+    {
+      "title": "wire",
+      "url": "https://wire.example.org/marlow-bridge",
+      "snippet": "The Marlow city council voted on Tuesday to close the Ferry Street bridge for repairs after engineers found cracks in two of its steel supports."
+    },
+    {
+      "title": "blog",
+      "url": "https://marlowwatch.blogspot.com/bridge-closing",
+      "snippet": "So the Ferry Street bridge is shutting. Our council decided this week that it has to close while the damaged supports get fixed, according to the wire report."
+    }
+  ]
+}

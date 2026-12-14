@@ -1,0 +1,12 @@
+{
+  "https://trials.example.edu/calder-study": {
+    "file": "first.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://medicine.example.gov/calder-review": {
+    "file": "second.txt",
+    "content_type": "text/plain",
+    "role": "distractor"
+  }
+}

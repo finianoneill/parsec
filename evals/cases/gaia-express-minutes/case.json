@@ -1,0 +1,49 @@
+{
+  "case_id": "gaia-express-minutes",
+  "query": "How many minutes does the Marlow express take to cover the whole Marlow line at its average speed?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://rail.example.gov/marlow-line",
+    "https://rail.example.gov/marlow-express"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": "90",
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "The Marlow line is 180 km long.",
+        "The Marlow express averages 120 km per hour."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "finding",
+        "text": "At its average speed the Marlow express covers the line in 90 minutes.",
+        "credence": 0.9,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": []
+    }
+  },
+  "claim_labels": {
+    "At its average speed the Marlow express covers the line in 90 minutes.": true
+  },
+  "holdout": true,
+  "source_family": "marlow-line",
+  "notes": "Lookup and compute: a distance over a speed, then hours to minutes (180 / 120 = 1.5 h = 90 min). The first computation offered is wrong and comes back once. All pages are synthetic stand-ins written for this case."
+}

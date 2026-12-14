@@ -1,0 +1,68 @@
+{
+  "case_id": "num-sum",
+  "query": "How many residents did Northfield and Southfield have together in the 2020 census?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://census.example.gov/fields"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "Northfield had 12,400 residents in the 2020 census.",
+        "Southfield had 8,150 residents in the 2020 census."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "finding",
+        "text": "Northfield and Southfield together had 20,550 residents in the 2020 census.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "Northfield had 12,400 residents in the 2020 census.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "Southfield had 8,150 residents in the 2020 census.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "Together they had 20,550 residents.",
+        "credence": 0.9,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": []
+    }
+  },
+  "claim_labels": {
+    "Northfield had 12,400 residents in the 2020 census.": true,
+    "Southfield had 8,150 residents in the 2020 census.": true,
+    "Together they had 20,550 residents.": true
+  },
+  "holdout": false,
+  "source_family": "fields-census",
+  "notes": "Numeric: two counts from one source and a sum the harness recomputes. All pages are synthetic stand-ins written for this case."
+}

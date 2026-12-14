@@ -1,0 +1,12 @@
+{
+  "https://filings.example.gov/alder/staff-2024": {
+    "file": "staff-2024.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://filings.example.gov/alder/staff-2025": {
+    "file": "staff-2025.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

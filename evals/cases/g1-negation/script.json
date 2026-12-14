@@ -1,0 +1,71 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "G1: one word of negation. A similarity threshold merged the pair and attached the second source to the first premise as corroboration.",
+        "effort": "standard",
+        "subquestions": [
+          "is the calder vaccine safe for children under five"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "One source says: the Calder vaccine is safe for children under five. [premise:423bda2e43e06ad7]\nAnother says: the Calder vaccine is not safe for children under five. [premise:879f1ea5877d7d7e]\nThe two sources contradict each other, so this is not established. [narrative]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://health.example.gov/calder-vaccine"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://news.example.org/calder-vaccine"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Calder vaccine is safe for children under five.",
+              "span_refs": [
+                "doc:29b0aa4ef9d6#0-51"
+              ]
+            },
+            {
+              "text": "The Calder vaccine is not safe for children under five.",
+              "span_refs": [
+                "doc:36bddbd143df#0-55"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered",
+          "conflicts": [
+            {
+              "a": "premise:423bda2e43e06ad7",
+              "b": "premise:879f1ea5877d7d7e",
+              "note": "the two sources say opposite things"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

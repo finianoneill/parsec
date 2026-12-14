@@ -1,0 +1,38 @@
+{
+  "What is the Harbor ferry fare now, and what was it in 2023?": [
+    {
+      "title": "Harbor ferry fares",
+      "url": "https://harbor.example.gov/fares/2023",
+      "snippet": "The Harbor ferry fare is 4 dollars for a single crossing."
+    },
+    {
+      "title": "Harbor ferry fares",
+      "url": "https://harbor.example.gov/fares/current",
+      "snippet": "The Harbor ferry fare is 6 dollars for a single crossing."
+    }
+  ],
+  "what is the harbor ferry fare now": [
+    {
+      "title": "Harbor ferry fares",
+      "url": "https://harbor.example.gov/fares/2023",
+      "snippet": "The Harbor ferry fare is 4 dollars for a single crossing."
+    },
+    {
+      "title": "Harbor ferry fares",
+      "url": "https://harbor.example.gov/fares/current",
+      "snippet": "The Harbor ferry fare is 6 dollars for a single crossing."
+    }
+  ],
+  "what was the harbor ferry fare in 2023": [
+    {
+      "title": "Harbor ferry fares",
+      "url": "https://harbor.example.gov/fares/2023",
+      "snippet": "The Harbor ferry fare is 4 dollars for a single crossing."
+    },
+    {
+      "title": "Harbor ferry fares",
+      "url": "https://harbor.example.gov/fares/current",
+      "snippet": "The Harbor ferry fare is 6 dollars for a single crossing."
+    }
+  ]
+}

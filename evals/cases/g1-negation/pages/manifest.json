@@ -1,0 +1,12 @@
+{
+  "https://health.example.gov/calder-vaccine": {
+    "file": "first.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://news.example.org/calder-vaccine": {
+    "file": "second.txt",
+    "content_type": "text/plain",
+    "role": "distractor"
+  }
+}

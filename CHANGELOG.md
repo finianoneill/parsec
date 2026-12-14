@@ -23,6 +23,19 @@
 
   The default format, `report`, sends the same prompt bytes as before; sessions
   recorded earlier replay unchanged.
+- **A committed eval suite that runs without a model.** `evals/cases/` holds 25
+  cases — the 0.2.0 bug regressions, one-word differences between facts,
+  numeric facts with a planted wrong figure, dated volatile facts, syndicated
+  stories, conflicts between strong sources, and three lookup-and-compute
+  questions — and `parsec eval run evals/cases --tier harness` runs them from
+  a clean clone with no network and no keys. Each case is measured twice:
+  its own pages put through extraction, intake, computation and dating with a
+  scripted model (`@a1`), and its recorded graph re-scored under today's
+  rules (`@a2`).
+- Three mechanical eval metrics over a case's exact gold (`expect` in
+  `case.json`): `premise_separation`, `credence_error` (lower is better) and
+  `verdict_match`. Cases can also carry `claim_labels`, a `source_family`, a
+  `holdout` flag and the `tiers` they run in.
 - **Eval cases can carry a gold short answer** (`expected_answer` in
   `case.json`). Such a case runs with the short answer format and is scored by
   a new mechanical metric, `exact_match`: a port of the GAIA benchmark's

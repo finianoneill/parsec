@@ -1,0 +1,53 @@
+{
+  "If Eliud Kipchoge could maintain his record marathon pace indefinitely, how many thousand hours would it take him to run the minimum perigee distance to the Moon?": [
+    {
+      "title": "moon",
+      "url": "https://moon.example.gov/orbit",
+      "snippet": "The Moon's minimum perigee is 356,400 km."
+    },
+    {
+      "title": "marathon",
+      "url": "https://athletics.example.gov/marathon",
+      "snippet": "A marathon is 42.195 km long."
+    },
+    {
+      "title": "records",
+      "url": "https://athletics.example.gov/records",
+      "snippet": "Eliud Kipchoge set the marathon world record of 2:01:09 in Berlin."
+    }
+  ],
+  "what is the moon's minimum perigee, and how long is a marathon": [
+    {
+      "title": "moon",
+      "url": "https://moon.example.gov/orbit",
+      "snippet": "The Moon's minimum perigee is 356,400 km."
+    },
+    {
+      "title": "marathon",
+      "url": "https://athletics.example.gov/marathon",
+      "snippet": "A marathon is 42.195 km long."
+    },
+    {
+      "title": "records",
+      "url": "https://athletics.example.gov/records",
+      "snippet": "Eliud Kipchoge set the marathon world record of 2:01:09 in Berlin."
+    }
+  ],
+  "what is eliud kipchoge's marathon world record time": [
+    {
+      "title": "moon",
+      "url": "https://moon.example.gov/orbit",
+      "snippet": "The Moon's minimum perigee is 356,400 km."
+    },
+    {
+      "title": "marathon",
+      "url": "https://athletics.example.gov/marathon",
+      "snippet": "A marathon is 42.195 km long."
+    },
+    {
+      "title": "records",
+      "url": "https://athletics.example.gov/records",
+      "snippet": "Eliud Kipchoge set the marathon world record of 2:01:09 in Berlin."
+    }
+  ]
+}

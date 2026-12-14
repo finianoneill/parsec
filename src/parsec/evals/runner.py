@@ -202,6 +202,34 @@ async def _run_once(
 
     conn = open_db(data_dir / "parsec.db")
     blobs = BlobStore(data_dir / "blobs")
+    return await run_and_score(
+        case, config, conn, blobs, clock, adapter_factory(config), metrics,
+        fixtures=case_dir / FIXTURES_FILE, support_checker=support_checker,
+    )
+
+
+async def run_and_score(
+    case: EvalCase,
+    config: RunConfig,
+    conn,
+    blobs: BlobStore,
+    clock: Clock,
+    adapter: ModelAdapter,
+    metrics: list[Metric],
+    fixtures: Path,
+    support_checker: SupportChecker | None = None,
+    transport=None,
+    result_id: str | None = None,
+    score_on_error: bool = False,
+) -> CaseResult:
+    """One session of `case` under `config`, then every metric over it.
+    Fetches follow config.cache_mode: replay reads the frozen corpus, record
+    goes to `transport` (the harness tier's fake web). result_id names the
+    result when it is not the case id alone. score_on_error scores what a
+    failed run left in the graph: a scripted run that dies because two
+    premises were merged should still say so, not only that it died."""
+    session_id = config.session_id
+    case_id = result_id or case.case_id
     event_log = EventLog(conn, clock)
     ledger = Ledger(conn, clock)
     sessions = SessionStore(conn, clock)
@@ -209,14 +237,14 @@ async def _run_once(
     spans = SpanStore(conn)
     dag = DagStore(conn, event_log)
 
-    gateway = ModelGateway(adapter_factory(config), event_log, blobs, ledger, config)
-    fetcher = Fetcher(documents, blobs, clock, CacheMode.REPLAY)
+    gateway = ModelGateway(adapter, event_log, blobs, ledger, config)
+    fetcher = Fetcher(documents, blobs, clock, config.cache_mode, transport=transport)
     registry = ToolRegistry(
         [
             FetchTool(fetcher, spans),
             RecordPremisesTool(dag, spans, documents),
             SearchWithinTool(spans, EmbeddingCache(conn, HashedNgramEmbedder())),
-            SearchBroadTool(FixtureSearchProvider(case_dir / FIXTURES_FILE)),
+            SearchBroadTool(FixtureSearchProvider(fixtures)),
         ]
     )
     ctx = ToolContext(conn, blobs, event_log, ledger, config, clock)
@@ -236,8 +264,9 @@ async def _run_once(
             conn, blobs, event_log, ledger, session_id, case,
             status="error", answer=None, support_checker=checker,
         )
+        partial_scores = await run_metrics(metrics, mctx) if score_on_error else Scores([])
         return CaseResult(
-            case.case_id, session_id, "error", Scores([]),
+            case_id, session_id, "error", partial_scores,
             error=error, losses=diagnose_losses(mctx, error=error),
         )
 
@@ -252,7 +281,7 @@ async def _run_once(
     )
     labels = _harvest_labels(conn, session_id, checker)
     return CaseResult(
-        case.case_id, session_id, result.status, scores,
+        case_id, session_id, result.status, scores,
         trajectory=trajectory, turns=result.turns, labels=labels,
         losses=diagnose_losses(mctx),
     )

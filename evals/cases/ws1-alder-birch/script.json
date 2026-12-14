@@ -1,0 +1,71 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "WS1 regression: the same words in the opposite order are opposite facts. Token-set dedup merged them into one premise.",
+        "effort": "standard",
+        "subquestions": [
+          "which company acquired the other in the alder-birch merger"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "One source says: alder acquired Birch in the merger. [premise:bd906ae8789694e3]\nAnother says: birch acquired Alder in the merger. [premise:93230a694919ebb6]\nThe two sources contradict each other, so this is not established. [narrative]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://filings.example.gov/alder-birch"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://news.example.org/alder-birch"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "Alder acquired Birch in the merger.",
+              "span_refs": [
+                "doc:4e8618a2916c#0-35"
+              ]
+            },
+            {
+              "text": "Birch acquired Alder in the merger.",
+              "span_refs": [
+                "doc:92b47fdfc881#0-35"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered",
+          "conflicts": [
+            {
+              "a": "premise:bd906ae8789694e3",
+              "b": "premise:93230a694919ebb6",
+              "note": "the two sources say opposite things"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

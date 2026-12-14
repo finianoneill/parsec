@@ -1,0 +1,12 @@
+{
+  "https://census.example.gov/marlow": {
+    "file": "first.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://demography.example.edu/marlow": {
+    "file": "second.txt",
+    "content_type": "text/plain",
+    "role": "distractor"
+  }
+}

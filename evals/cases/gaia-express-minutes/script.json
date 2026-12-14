@@ -1,0 +1,162 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Lookup and compute: a distance over a speed, then hours to minutes (180 / 120 = 1.5 h = 90 min). The first computation offered is wrong and comes back once.",
+        "effort": "standard",
+        "subquestions": [
+          "how long is the marlow line",
+          "what is the average speed of the marlow express"
+        ],
+        "target_times": [
+          "now",
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [
+    {
+      "tool": "submit_computations",
+      "input": {
+        "computations": [
+          {
+            "text": "At its average speed the Marlow express covers the line in 80 minutes.",
+            "operation": {
+              "op": "chain",
+              "steps": [
+                {
+                  "op": "ratio",
+                  "operands": [
+                    {
+                      "premise_id": "premise:26c44df3adf32be9",
+                      "value": "180"
+                    },
+                    {
+                      "premise_id": "premise:b667387ce84a3d35",
+                      "value": "120"
+                    }
+                  ]
+                },
+                {
+                  "op": "convert",
+                  "operands": [
+                    {
+                      "step": 0
+                    }
+                  ],
+                  "unit_from": "h",
+                  "unit_to": "min"
+                }
+              ],
+              "precision": "1",
+              "output": "80"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tool": "submit_computations",
+      "input": {
+        "computations": [
+          {
+            "text": "At its average speed the Marlow express covers the line in 90 minutes.",
+            "operation": {
+              "op": "chain",
+              "steps": [
+                {
+                  "op": "ratio",
+                  "operands": [
+                    {
+                      "premise_id": "premise:26c44df3adf32be9",
+                      "value": "180"
+                    },
+                    {
+                      "premise_id": "premise:b667387ce84a3d35",
+                      "value": "120"
+                    }
+                  ]
+                },
+                {
+                  "op": "convert",
+                  "operands": [
+                    {
+                      "step": 0
+                    }
+                  ],
+                  "unit_from": "h",
+                  "unit_to": "min"
+                }
+              ],
+              "precision": "1",
+              "output": "90"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "writer": [
+    {
+      "text": "At its average speed the Marlow express covers the line in 90 minutes. [finding:aa1ed62848c43699]\nFINAL ANSWER: 90 [finding:aa1ed62848c43699]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://rail.example.gov/marlow-line"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Marlow line is 180 km long.",
+              "span_refs": [
+                "doc:882644267357#0-31"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ],
+    "sq-2": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://rail.example.gov/marlow-express"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Marlow express averages 120 km per hour.",
+              "span_refs": [
+                "doc:9e294f676d34#0-44"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

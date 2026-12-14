@@ -1,0 +1,13 @@
+{
+  "https://wire.example.org/marlow-bridge": {
+    "file": "wire.txt",
+    "content_type": "text/plain",
+    "role": "origin"
+  },
+  "https://dailynews.example.com/marlow-bridge": {
+    "file": "daily.txt",
+    "content_type": "text/plain",
+    "role": "rewrite",
+    "copy_of": "https://wire.example.org/marlow-bridge"
+  }
+}

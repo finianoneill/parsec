@@ -1,0 +1,16 @@
+{
+  "How many residents did Northfield and Southfield have together in the 2020 census?": [
+    {
+      "title": "census",
+      "url": "https://census.example.gov/fields",
+      "snippet": "Northfield had 12,400 residents in the 2020 census."
+    }
+  ],
+  "how many residents did northfield and southfield have in the 2020 census": [
+    {
+      "title": "census",
+      "url": "https://census.example.gov/fields",
+      "snippet": "Northfield had 12,400 residents in the 2020 census."
+    }
+  ]
+}

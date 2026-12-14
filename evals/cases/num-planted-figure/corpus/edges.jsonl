@@ -1,0 +1,4 @@
+{"created_seq":40,"dst_node_id":"sourcespan:ae5864e861c50072","edge_id":"29c992c939060aae","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-num-planted-figure-a1","src_node_id":"premise:494627bd43bbcb28"}
+{"created_seq":43,"dst_node_id":"sourcespan:47d10687c65db764","edge_id":"3c79f1f7c3edf8d3","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-num-planted-figure-a1","src_node_id":"premise:d9c71f54751ffc70"}
+{"created_seq":65,"dst_node_id":"premise:494627bd43bbcb28","edge_id":"ad243af96f1d2e21","edge_type":"aggregates","payload_json":{},"session_id":"eval-num-planted-figure-a1","src_node_id":"reportclaim:fb35c6193e8b599e"}
+{"created_seq":67,"dst_node_id":"premise:d9c71f54751ffc70","edge_id":"a82f9ff40aa4129a","edge_type":"aggregates","payload_json":{},"session_id":"eval-num-planted-figure-a1","src_node_id":"reportclaim:9243660073a9c382"}

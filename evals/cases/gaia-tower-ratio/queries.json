@@ -1,0 +1,38 @@
+{
+  "How many times taller is the Alder Tower than the Birch Tower? Give the answer to one decimal place.": [
+    {
+      "title": "alder",
+      "url": "https://towers.example.gov/alder",
+      "snippet": "The Alder Tower is 324 metres tall."
+    },
+    {
+      "title": "birch",
+      "url": "https://towers.example.gov/birch",
+      "snippet": "The Birch Tower is 96 metres tall."
+    }
+  ],
+  "how tall is the alder tower": [
+    {
+      "title": "alder",
+      "url": "https://towers.example.gov/alder",
+      "snippet": "The Alder Tower is 324 metres tall."
+    },
+    {
+      "title": "birch",
+      "url": "https://towers.example.gov/birch",
+      "snippet": "The Birch Tower is 96 metres tall."
+    }
+  ],
+  "how tall is the birch tower": [
+    {
+      "title": "alder",
+      "url": "https://towers.example.gov/alder",
+      "snippet": "The Alder Tower is 324 metres tall."
+    },
+    {
+      "title": "birch",
+      "url": "https://towers.example.gov/birch",
+      "snippet": "The Birch Tower is 96 metres tall."
+    }
+  ]
+}

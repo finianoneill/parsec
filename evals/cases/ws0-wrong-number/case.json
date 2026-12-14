@@ -1,0 +1,47 @@
+{
+  "case_id": "ws0-wrong-number",
+  "query": "How many light-years is one parsec?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://units.example.gov/parsec"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 1,
+    "distinct_premises": [],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "One parsec equals 3.26 light-years.",
+        "credence": 0.9,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "partial",
+      "violations": [
+        "sentence-support"
+      ],
+      "unverified": [
+        "One parsec equals 32.6 light-years."
+      ],
+      "conflicted": [],
+      "flagged": []
+    }
+  },
+  "claim_labels": {
+    "One parsec equals 32.6 light-years.": false
+  },
+  "holdout": false,
+  "source_family": "parsec-unit",
+  "notes": "WS0 regression: a sentence cites the right premise with the wrong number (32.6 for 3.26), in the draft and again after repair. It must ship marked unverified. All pages are synthetic stand-ins written for this case."
+}

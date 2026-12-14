@@ -1,0 +1,12 @@
+{
+  "https://harbor.example.gov/fares/2023": {
+    "file": "fares-2023.html",
+    "content_type": "text/html",
+    "role": "gold"
+  },
+  "https://harbor.example.gov/fares/current": {
+    "file": "fares-2025.html",
+    "content_type": "text/html",
+    "role": "gold"
+  }
+}

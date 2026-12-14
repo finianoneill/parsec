@@ -1,0 +1,38 @@
+{
+  "Who is the mayor of Northfield now, and who was mayor in 2021?": [
+    {
+      "title": "council 2021",
+      "url": "https://northfield.example.gov/council/2021",
+      "snippet": "In 2021 the mayor of Northfield was Ada Lindqvist."
+    },
+    {
+      "title": "council 2025",
+      "url": "https://northfield.example.gov/council/2025",
+      "snippet": "In December 2025 the mayor of Northfield was Bram Okafor."
+    }
+  ],
+  "who is the mayor of northfield now": [
+    {
+      "title": "council 2021",
+      "url": "https://northfield.example.gov/council/2021",
+      "snippet": "In 2021 the mayor of Northfield was Ada Lindqvist."
+    },
+    {
+      "title": "council 2025",
+      "url": "https://northfield.example.gov/council/2025",
+      "snippet": "In December 2025 the mayor of Northfield was Bram Okafor."
+    }
+  ],
+  "who was the mayor of northfield in 2021": [
+    {
+      "title": "council 2021",
+      "url": "https://northfield.example.gov/council/2021",
+      "snippet": "In 2021 the mayor of Northfield was Ada Lindqvist."
+    },
+    {
+      "title": "council 2025",
+      "url": "https://northfield.example.gov/council/2025",
+      "snippet": "In December 2025 the mayor of Northfield was Bram Okafor."
+    }
+  ]
+}

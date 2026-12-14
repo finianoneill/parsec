@@ -1,0 +1,55 @@
+{
+  "case_id": "ws3-conversion",
+  "query": "How tall is Olympus Mons in miles?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://geo.example.gov/olympus"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 1,
+    "distinct_premises": [],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "Olympus Mons is 21.9 kilometers tall.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "finding",
+        "text": "Olympus Mons is about 13.6 mi tall.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "Olympus Mons is about 13.6 miles tall.",
+        "credence": 0.9,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": []
+    }
+  },
+  "claim_labels": {
+    "Olympus Mons is about 13.6 miles tall.": true
+  },
+  "holdout": false,
+  "source_family": "olympus-mons",
+  "notes": "WS3 regression: a converted figure cannot ride in on a premise (13.6 miles is in no span). It is a computes finding the harness recomputes from 21.9 km. All pages are synthetic stand-ins written for this case."
+}

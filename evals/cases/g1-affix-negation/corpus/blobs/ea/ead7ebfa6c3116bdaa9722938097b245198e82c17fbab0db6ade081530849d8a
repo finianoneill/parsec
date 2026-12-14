@@ -1,0 +1,12 @@
+One source says: the Calder study found the treatment was effective in patients over 65 years old. [premise:792abb597e022e39]
+Another says: the Calder study found the treatment was ineffective in patients over 65 years old. [premise:c4260fb6635f0155]
+The two sources contradict each other, so this is not established. [narrative]
+--- end of answer ---
+Harness appendix — machine-generated metadata about the answer above; not part of the answer.
+
+Confidence (computed by the harness):
+- 2 claims: 2 low (conflicting sources; single source)
+- "One source says: the Calder study found the treatment was effective in patients over 65 years old." — low (conflicting sources; single source) confidence
+- "Another says: the Calder study found the treatment was ineffective in patients over 65 years old." — low (conflicting sources; single source) confidence
+
+Narrative sentence (uncited by design; no figures or quotations): 1

@@ -1,0 +1,12 @@
+{
+  "https://bridges.example.gov/calder/history": {
+    "file": "opening.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://countyhistory.blogspot.com/first-steel-bridge": {
+    "file": "blog.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

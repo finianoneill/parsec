@@ -1,0 +1,7 @@
+{
+  "https://units.example.gov/parsec": {
+    "file": "parsec.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

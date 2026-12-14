@@ -1,0 +1,50 @@
+{
+  "case_id": "syn-independent-confirmation",
+  "query": "What did the Marlow city council decide about the Ferry Street bridge?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://wire.example.org/marlow-bridge",
+    "https://council.marlow.example.gov/minutes/item-7"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 1,
+    "distinct_premises": [],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The Marlow city council voted to close the Ferry Street bridge for repairs.",
+        "credence": 0.96,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "The Marlow city council voted to close the Ferry Street bridge for repairs.",
+        "credence": 0.96,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": []
+    }
+  },
+  "claim_labels": {
+    "The Marlow city council voted to close the Ferry Street bridge for repairs.": true
+  },
+  "holdout": true,
+  "source_family": "marlow",
+  "notes": "Syndication: the wire story, a rewrite of it, and the council's own minutes. The minutes are a second, independent source; the rewrite is not a third. 1 - (1 - 0.6)(1 - 0.9) = 0.96. All pages are synthetic stand-ins written for this case."
+}

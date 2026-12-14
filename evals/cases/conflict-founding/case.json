@@ -1,0 +1,75 @@
+{
+  "case_id": "conflict-founding",
+  "query": "When was Northfield College founded?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://archives.example.gov/northfield-college"
+  ],
+  "distractor_docs": [
+    "https://history.example.edu/northfield-college"
+  ],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "Northfield College was founded in 1887.",
+        "Northfield College was founded in 1891."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "Northfield College was founded in 1887.",
+        "credence": 0.473684,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "One source says: northfield College was founded in 1887.",
+        "credence": 0.473684,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "Northfield College was founded in 1891.",
+        "credence": 0.473684,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "Another says: northfield College was founded in 1891.",
+        "credence": 0.473684,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [
+        "Northfield College was founded in 1887.",
+        "Northfield College was founded in 1891."
+      ],
+      "flagged": [
+        "Another says: northfield College was founded in 1891.",
+        "One source says: northfield College was founded in 1887."
+      ]
+    }
+  },
+  "claim_labels": {
+    "One source says: northfield College was founded in 1887.": true,
+    "Another says: northfield College was founded in 1891.": false
+  },
+  "holdout": false,
+  "source_family": "northfield",
+  "notes": "Conflict between two strong sources over a date. All pages are synthetic stand-ins written for this case."
+}

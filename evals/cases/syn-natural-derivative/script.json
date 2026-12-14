@@ -1,0 +1,64 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Syndication: a blog post that retells the wire story in its own words and adds nothing. It descends from the wire, so it is still one source: 0.60. Text similarity alone does not see this kind of copy (G6).",
+        "effort": "standard",
+        "subquestions": [
+          "what did the marlow city council decide about the ferry street bridge"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "The Marlow city council voted to close the Ferry Street bridge for repairs. [premise:1ba1328f8e9cfc97]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://wire.example.org/marlow-bridge"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://marlowwatch.blogspot.com/bridge-closing"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Marlow city council voted to close the Ferry Street bridge for repairs.",
+              "span_refs": [
+                "doc:6259027e2a8d#0-144"
+              ]
+            },
+            {
+              "text": "The Marlow city council voted to close the Ferry Street bridge for repairs.",
+              "span_refs": [
+                "doc:df4c246f0324#0-158"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{"created_seq":40,"dst_node_id":"sourcespan:9dbbffc8c97101cd","edge_id":"310628eb839f1882","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-conflict-census-a1","src_node_id":"premise:54f643135d27fc9a"}
+{"created_seq":43,"dst_node_id":"sourcespan:6b1f75dbccbdd7dc","edge_id":"31d9b06d4db4b7f2","edge_type":"extracts","payload_json":{"date_source":"unknown"},"session_id":"eval-conflict-census-a1","src_node_id":"premise:b573c30e487600a5"}
+{"created_seq":50,"dst_node_id":"premise:b573c30e487600a5","edge_id":"7dea33f6663298bb","edge_type":"contradicts","payload_json":{"note":"the two sources say opposite things"},"session_id":"eval-conflict-census-a1","src_node_id":"premise:54f643135d27fc9a"}
+{"created_seq":66,"dst_node_id":"premise:54f643135d27fc9a","edge_id":"1393dfb11eabecbd","edge_type":"aggregates","payload_json":{},"session_id":"eval-conflict-census-a1","src_node_id":"reportclaim:b4974c3883b1b8b8"}
+{"created_seq":68,"dst_node_id":"premise:b573c30e487600a5","edge_id":"7b958c711c160d5f","edge_type":"aggregates","payload_json":{},"session_id":"eval-conflict-census-a1","src_node_id":"reportclaim:733eae96d9d08e39"}

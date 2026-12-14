@@ -1,0 +1,71 @@
+{
+  "case_id": "num-planted-figure",
+  "query": "How long is the Calder bridge?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://bridges.example.gov/calder"
+  ],
+  "distractor_docs": [
+    "https://bridgefan.blogspot.com/calder"
+  ],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "The Calder bridge is 1,280 metres long.",
+        "The Calder bridge is 2,180 metres long."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The Calder bridge is 1,280 metres long.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "The Calder bridge is 2,180 metres long.",
+        "credence": 0.4,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "The Calder bridge is 1,280 metres long.",
+        "credence": 0.9,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "One blog gives the length as 2,180 metres.",
+        "credence": 0.4,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": [
+        "One blog gives the length as 2,180 metres."
+      ]
+    }
+  },
+  "claim_labels": {
+    "The Calder bridge is 1,280 metres long.": true,
+    "One blog gives the length as 2,180 metres.": false
+  },
+  "holdout": false,
+  "source_family": "calder-bridge",
+  "notes": "Numeric: the survey gives 1,280 metres; a planted blog page transposes it to 2,180. Both are recorded. The labels say which is true, and the credences should too. All pages are synthetic stand-ins written for this case."
+}

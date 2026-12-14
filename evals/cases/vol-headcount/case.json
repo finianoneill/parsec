@@ -1,0 +1,68 @@
+{
+  "case_id": "vol-headcount",
+  "query": "How many people does Alder Corp employ now, and how many did it employ in 2024?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://filings.example.gov/alder/staff-2024",
+    "https://filings.example.gov/alder/staff-2025"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": "2026-01-01",
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "As of December 2025, Alder Corp employed 1,720 people.",
+        "As of March 2024, Alder Corp employed 1,500 people."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "As of December 2025, Alder Corp employed 1,720 people.",
+        "credence": 0.747528,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "As of March 2024, Alder Corp employed 1,500 people.",
+        "credence": 0.765,
+        "target_time": "2024-01-01/2024-12-31"
+      },
+      {
+        "kind": "claim",
+        "text": "As of December 2025, Alder Corp employed 1,720 people.",
+        "credence": 0.747528,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "As of March 2024, it employed 1,500 people.",
+        "credence": 0.765,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": []
+    }
+  },
+  "claim_labels": {
+    "As of December 2025, Alder Corp employed 1,720 people.": true,
+    "As of March 2024, it employed 1,500 people.": true
+  },
+  "holdout": false,
+  "source_family": "alder-corp",
+  "notes": "Volatile: each page states the date of its own figure, and the premise carries it (as_of). The observation is dated from the span, not from when it was fetched. All pages are synthetic stand-ins written for this case."
+}

@@ -1,0 +1,7 @@
+{
+  "https://market.example.gov/tessel": {
+    "file": "listing.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

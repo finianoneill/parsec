@@ -1,0 +1,1 @@
+{"content":[{"id":"tu_sq-1_3","input":{"premises":[{"span_refs":["doc:115a90846de4#0-29"],"text":"A marathon is 42.195 km long."}]},"name":"record_premises","type":"tool_use"}],"id":"msg_sq-1_3","model":"scripted","role":"assistant","stop_reason":"tool_use","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":100,"output_tokens":50}}

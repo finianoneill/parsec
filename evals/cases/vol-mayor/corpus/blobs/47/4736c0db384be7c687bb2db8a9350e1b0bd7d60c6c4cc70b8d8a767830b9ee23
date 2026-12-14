@@ -1,0 +1,1 @@
+{"content":[{"text":"In December 2025 the mayor of Northfield was Bram Okafor. [premise:33879814308fd2cf]\nIn 2021 the mayor was Ada Lindqvist. [premise:58c521b3db30ba6c]","type":"text"}],"id":"msg_writer_0","model":"scripted","role":"assistant","stop_reason":"end_turn","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":100,"output_tokens":50}}

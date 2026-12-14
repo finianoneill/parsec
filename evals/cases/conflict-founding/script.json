@@ -1,0 +1,71 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Conflict between two strong sources over a date.",
+        "effort": "standard",
+        "subquestions": [
+          "when was northfield college founded"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "One source says: northfield College was founded in 1887. [premise:6998ddba97b645b2]\nAnother says: northfield College was founded in 1891. [premise:1e2a9f01e1c16aa5]\nThe two sources contradict each other, so this is not established. [narrative]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://archives.example.gov/northfield-college"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://history.example.edu/northfield-college"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "Northfield College was founded in 1887.",
+              "span_refs": [
+                "doc:bb6c2238cb0f#0-39"
+              ]
+            },
+            {
+              "text": "Northfield College was founded in 1891.",
+              "span_refs": [
+                "doc:1cab515311f1#0-39"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered",
+          "conflicts": [
+            {
+              "a": "premise:6998ddba97b645b2",
+              "b": "premise:1e2a9f01e1c16aa5",
+              "note": "the two sources say opposite things"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

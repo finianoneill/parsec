@@ -1,0 +1,26 @@
+{
+  "Did revenue at Alder Corp rise or fall in fiscal 2025?": [
+    {
+      "title": "first",
+      "url": "https://filings.example.gov/alder/2025",
+      "snippet": "Revenue at Alder Corp rose 12 percent in fiscal 2025 compared with 2024."
+    },
+    {
+      "title": "second",
+      "url": "https://news.example.org/alder",
+      "snippet": "Revenue at Alder Corp fell 12 percent in fiscal 2025 compared with 2024."
+    }
+  ],
+  "did revenue at alder corp rise or fall in fiscal 2025": [
+    {
+      "title": "first",
+      "url": "https://filings.example.gov/alder/2025",
+      "snippet": "Revenue at Alder Corp rose 12 percent in fiscal 2025 compared with 2024."
+    },
+    {
+      "title": "second",
+      "url": "https://news.example.org/alder",
+      "snippet": "Revenue at Alder Corp fell 12 percent in fiscal 2025 compared with 2024."
+    }
+  ]
+}

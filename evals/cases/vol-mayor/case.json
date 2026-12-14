@@ -1,0 +1,69 @@
+{
+  "case_id": "vol-mayor",
+  "query": "Who is the mayor of Northfield now, and who was mayor in 2021?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://northfield.example.gov/council/2021",
+    "https://northfield.example.gov/council/2025"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": "2026-01-01",
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 3,
+    "distinct_premises": [],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "In December 2025 the mayor of Northfield was Bram Okafor.",
+        "credence": 0.747528,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "In 2021 the mayor of Northfield was Ada Lindqvist.",
+        "credence": 0.0,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "In 2021 the mayor of Northfield was Ada Lindqvist.",
+        "credence": 0.765,
+        "target_time": "2021-01-01/2021-12-31"
+      },
+      {
+        "kind": "claim",
+        "text": "In December 2025 the mayor of Northfield was Bram Okafor.",
+        "credence": 0.747528,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "In 2021 the mayor was Ada Lindqvist.",
+        "credence": 0.765,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": []
+    }
+  },
+  "claim_labels": {
+    "In December 2025 the mayor of Northfield was Bram Okafor.": true,
+    "In 2021 the mayor was Ada Lindqvist.": true
+  },
+  "holdout": false,
+  "source_family": "northfield",
+  "notes": "Volatile, not numeric: an office that changes hands. The 2021 page is evidence for 2021 and worth nothing as an answer about now. All pages are synthetic stand-ins written for this case."
+}

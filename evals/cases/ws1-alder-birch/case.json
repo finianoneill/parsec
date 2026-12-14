@@ -1,0 +1,74 @@
+{
+  "case_id": "ws1-alder-birch",
+  "query": "Which company acquired the other in the Alder-Birch merger?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://filings.example.gov/alder-birch"
+  ],
+  "distractor_docs": [
+    "https://news.example.org/alder-birch"
+  ],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "Alder acquired Birch in the merger.",
+        "Birch acquired Alder in the merger."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "Alder acquired Birch in the merger.",
+        "credence": 0.782609,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "One source says: alder acquired Birch in the merger.",
+        "credence": 0.782609,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "Birch acquired Alder in the merger.",
+        "credence": 0.130435,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "Another says: birch acquired Alder in the merger.",
+        "credence": 0.130435,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [
+        "Alder acquired Birch in the merger.",
+        "Birch acquired Alder in the merger."
+      ],
+      "flagged": [
+        "Another says: birch acquired Alder in the merger."
+      ]
+    }
+  },
+  "claim_labels": {
+    "One source says: alder acquired Birch in the merger.": true,
+    "Another says: birch acquired Alder in the merger.": false
+  },
+  "holdout": false,
+  "source_family": "alder-birch",
+  "notes": "WS1 regression: the same words in the opposite order are opposite facts. Token-set dedup merged them into one premise. All pages are synthetic stand-ins written for this case."
+}

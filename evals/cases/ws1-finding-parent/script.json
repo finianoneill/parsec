@@ -1,0 +1,74 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "WS1 regression: a finding (0.38, from a 0.9 and a 0.4 premise) cited beside its own strong parent is the same evidence twice. The claim scores 0.38, not 0.938.",
+        "effort": "standard",
+        "subquestions": [
+          "when did the first steel bridge in the county open"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "The first steel bridge in the county opened to traffic in 1932. [finding:0fd07b971b537532] [premise:c5c4c4a31812b1f1]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://bridges.example.gov/calder/history"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://countyhistory.blogspot.com/first-steel-bridge"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Calder bridge opened to traffic in 1932.",
+              "span_refs": [
+                "doc:cf9f49bbcda5#0-44"
+              ]
+            },
+            {
+              "text": "The Calder bridge was the first steel bridge in the county.",
+              "span_refs": [
+                "doc:fec851973539#0-59"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered",
+          "findings": [
+            {
+              "text": "The first steel bridge in the county opened to traffic in 1932.",
+              "premise_ids": [
+                "premise:c5c4c4a31812b1f1",
+                "premise:e5481a6691826200"
+              ],
+              "edge_type": "deduces"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

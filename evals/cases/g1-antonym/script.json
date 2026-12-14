@@ -1,0 +1,71 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "G1: rose against fell, one word apart in a long sentence.",
+        "effort": "standard",
+        "subquestions": [
+          "did revenue at alder corp rise or fall in fiscal 2025"
+        ],
+        "target_times": [
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "One source says: revenue at Alder Corp rose 12 percent in fiscal 2025 compared with 2024. [premise:9cdd6cdc63be5f36]\nAnother says: revenue at Alder Corp fell 12 percent in fiscal 2025 compared with 2024. [premise:49bbfb6ea995ccf8]\nThe two sources contradict each other, so this is not established. [narrative]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://filings.example.gov/alder/2025"
+        }
+      },
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://news.example.org/alder"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "Revenue at Alder Corp rose 12 percent in fiscal 2025 compared with 2024.",
+              "span_refs": [
+                "doc:b688676e0226#0-72"
+              ]
+            },
+            {
+              "text": "Revenue at Alder Corp fell 12 percent in fiscal 2025 compared with 2024.",
+              "span_refs": [
+                "doc:9e038d0443ea#0-72"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered",
+          "conflicts": [
+            {
+              "a": "premise:9cdd6cdc63be5f36",
+              "b": "premise:49bbfb6ea995ccf8",
+              "note": "the two sources say opposite things"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

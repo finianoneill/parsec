@@ -1,0 +1,62 @@
+{
+  "case_id": "ws1-same-span",
+  "query": "How tall and how wide is the Orrin tower?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://towers.example.org/orrin"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "The Orrin tower is 300 metres tall.",
+        "The Orrin tower is 125 metres wide."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The Orrin tower is 300 metres tall.",
+        "credence": 0.6,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "The Orrin tower is 125 metres wide.",
+        "credence": 0.6,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "The Orrin tower is 300 metres tall and 125 metres wide.",
+        "credence": 0.6,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": [
+        "The Orrin tower is 300 metres tall and 125 metres wide."
+      ]
+    }
+  },
+  "claim_labels": {
+    "The Orrin tower is 300 metres tall and 125 metres wide.": true
+  },
+  "holdout": false,
+  "source_family": "orrin-tower",
+  "notes": "WS1 regression: two premises read off one span, cited together, are one source. The claim scores 0.60, not the 0.84 double counting gave. All pages are synthetic stand-ins written for this case."
+}

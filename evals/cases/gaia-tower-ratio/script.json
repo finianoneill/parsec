@@ -1,0 +1,112 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Lookup and compute: a ratio of two heights found under different subquestions (324 / 96 = 3.375, so 3.4).",
+        "effort": "standard",
+        "subquestions": [
+          "how tall is the alder tower",
+          "how tall is the birch tower"
+        ],
+        "target_times": [
+          "now",
+          "now"
+        ]
+      }
+    }
+  ],
+  "compute": [
+    {
+      "tool": "submit_computations",
+      "input": {
+        "computations": [
+          {
+            "text": "The Alder Tower is about 3.4 times as tall as the Birch Tower.",
+            "operation": {
+              "op": "chain",
+              "steps": [
+                {
+                  "op": "ratio",
+                  "operands": [
+                    {
+                      "premise_id": "premise:2e2dbfdd74091eed",
+                      "value": "324"
+                    },
+                    {
+                      "premise_id": "premise:1f0b1d3a5a4515ff",
+                      "value": "96"
+                    }
+                  ]
+                }
+              ],
+              "precision": "0.1",
+              "output": "3.4"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "writer": [
+    {
+      "text": "The Alder Tower is about 3.4 times as tall as the Birch Tower. [finding:77af8045bd19f830]\nFINAL ANSWER: 3.4 [finding:77af8045bd19f830]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://towers.example.gov/alder"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Alder Tower is 324 metres tall.",
+              "span_refs": [
+                "doc:4492aab0e33d#0-35"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ],
+    "sq-2": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://towers.example.gov/birch"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Birch Tower is 96 metres tall.",
+              "span_refs": [
+                "doc:5688b45a63f5#0-34"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}

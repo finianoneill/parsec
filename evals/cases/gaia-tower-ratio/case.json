@@ -1,0 +1,49 @@
+{
+  "case_id": "gaia-tower-ratio",
+  "query": "How many times taller is the Alder Tower than the Birch Tower? Give the answer to one decimal place.",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://towers.example.gov/alder",
+    "https://towers.example.gov/birch"
+  ],
+  "distractor_docs": [],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": "3.4",
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "The Alder Tower is 324 metres tall.",
+        "The Birch Tower is 96 metres tall."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "finding",
+        "text": "The Alder Tower is about 3.4 times as tall as the Birch Tower.",
+        "credence": 0.9,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [],
+      "flagged": []
+    }
+  },
+  "claim_labels": {
+    "The Alder Tower is about 3.4 times as tall as the Birch Tower.": true
+  },
+  "holdout": false,
+  "source_family": "towers",
+  "notes": "Lookup and compute: a ratio of two heights found under different subquestions (324 / 96 = 3.375, so 3.4). All pages are synthetic stand-ins written for this case."
+}

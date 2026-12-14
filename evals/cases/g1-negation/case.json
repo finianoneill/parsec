@@ -1,0 +1,74 @@
+{
+  "case_id": "g1-negation",
+  "query": "Is the Calder vaccine safe for children under five?",
+  "must_find": [],
+  "nuggets": [],
+  "gold_docs": [
+    "https://health.example.gov/calder-vaccine"
+  ],
+  "distractor_docs": [
+    "https://news.example.org/calder-vaccine"
+  ],
+  "max_turns": 20,
+  "max_gap_rounds": 0,
+  "as_of": null,
+  "expected_answer": null,
+  "tiers": [
+    "harness",
+    "live"
+  ],
+  "expect": {
+    "premises": 2,
+    "distinct_premises": [
+      [
+        "The Calder vaccine is safe for children under five.",
+        "The Calder vaccine is not safe for children under five."
+      ]
+    ],
+    "credences": [
+      {
+        "kind": "premise",
+        "text": "The Calder vaccine is safe for children under five.",
+        "credence": 0.782609,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "One source says: the Calder vaccine is safe for children under five.",
+        "credence": 0.782609,
+        "target_time": null
+      },
+      {
+        "kind": "premise",
+        "text": "The Calder vaccine is not safe for children under five.",
+        "credence": 0.130435,
+        "target_time": null
+      },
+      {
+        "kind": "claim",
+        "text": "Another says: the Calder vaccine is not safe for children under five.",
+        "credence": 0.130435,
+        "target_time": null
+      }
+    ],
+    "verdicts": {
+      "status": "done",
+      "violations": [],
+      "unverified": [],
+      "conflicted": [
+        "The Calder vaccine is not safe for children under five.",
+        "The Calder vaccine is safe for children under five."
+      ],
+      "flagged": [
+        "Another says: the Calder vaccine is not safe for children under five."
+      ]
+    }
+  },
+  "claim_labels": {
+    "One source says: the Calder vaccine is safe for children under five.": true,
+    "Another says: the Calder vaccine is not safe for children under five.": false
+  },
+  "holdout": false,
+  "source_family": "calder-vaccine",
+  "notes": "G1: one word of negation. A similarity threshold merged the pair and attached the second source to the first premise as corroboration. All pages are synthetic stand-ins written for this case."
+}

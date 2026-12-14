@@ -1,0 +1,12 @@
+{
+  "https://approvals.example.gov/orrin": {
+    "file": "fda.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  },
+  "https://medicines.example.org/orrin": {
+    "file": "ema.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

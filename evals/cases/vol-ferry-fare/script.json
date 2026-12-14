@@ -1,0 +1,83 @@
+{
+  "decomposer": [
+    {
+      "tool": "submit_subquestions",
+      "input": {
+        "scope": "Volatile: two dated pages, neither stating its date in the text, so each observation is dated by its page's publication date. The 2025 page answers 'now', the 2023 page answers 'in 2023'.",
+        "effort": "standard",
+        "subquestions": [
+          "what is the harbor ferry fare now",
+          "what was the harbor ferry fare in 2023"
+        ],
+        "target_times": [
+          "now",
+          "in 2023"
+        ]
+      }
+    }
+  ],
+  "compute": [],
+  "writer": [
+    {
+      "text": "The Harbor ferry fare is now 6 dollars for a single crossing. [premise:80f433c3931df524]\nThe earlier fare was 4 dollars for a single crossing. [premise:b332d4da75c0b732]"
+    }
+  ],
+  "subagents": {
+    "sq-1": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://harbor.example.gov/fares/current"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Harbor ferry fare is 6 dollars for a single crossing.",
+              "span_refs": [
+                "doc:4c7394e5cf37#0-157"
+              ],
+              "claim_class": "volatile"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ],
+    "sq-2": [
+      {
+        "tool": "fetch",
+        "input": {
+          "url": "https://harbor.example.gov/fares/2023"
+        }
+      },
+      {
+        "tool": "record_premises",
+        "input": {
+          "premises": [
+            {
+              "text": "The Harbor ferry fare is 4 dollars for a single crossing.",
+              "span_refs": [
+                "doc:d3403912efe5#0-157"
+              ],
+              "claim_class": "volatile"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "submit_report",
+        "input": {
+          "status": "answered"
+        }
+      }
+    ]
+  }
+}
