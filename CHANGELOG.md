@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Reading past a preview.** Workers can use `read_span` to page through
+  exact source text. `search_within` shows the first matching term in context.
+  Both tools and `record_premises` require a successful fetch by the worker
+  or by a worker that finished before it started. Older sessions keep their
+  original tools, previews and intake rules on replay.
 - **Short answers.** `parsec ask --answer-format short` is for a question whose
   answer is one value. The writer ends its report with a line
   `FINAL ANSWER: <value> [finding:…]`, and the harness returns the value on its
@@ -23,8 +28,8 @@
 
   The default format, `report`, sends the same prompt bytes as before; sessions
   recorded earlier replay unchanged.
-- **A committed eval suite that runs without a model.** `evals/cases/` holds 25
-  cases — the 0.2.0 bug regressions, one-word differences between facts,
+- **A committed eval suite that runs without a model.** `evals/cases/` holds 26
+  cases — a fact beyond the fetch preview, the 0.2.0 bug regressions, one-word differences between facts,
   numeric facts with a planted wrong figure, dated volatile facts, syndicated
   stories, conflicts between strong sources, and three lookup-and-compute
   questions — and `parsec eval run evals/cases --tier harness` runs them from

@@ -1,0 +1,16 @@
+{
+  "How much water does the Marlow reservoir hold?": [
+    {
+      "title": "capacity",
+      "url": "https://water.example.gov/marlow",
+      "snippet": "The water office maintains the reservoir and its surrounding paths. Each spring the office publishes an inspection summary for local residents. The summary cove"
+    }
+  ],
+  "how much water does the Marlow reservoir hold": [
+    {
+      "title": "capacity",
+      "url": "https://water.example.gov/marlow",
+      "snippet": "The water office maintains the reservoir and its surrounding paths. Each spring the office publishes an inspection summary for local residents. The summary cove"
+    }
+  ]
+}

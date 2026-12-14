@@ -1,0 +1,1 @@
+{"content":[{"id":"tu_sq-1_1","input":{"offset":500,"span_id":"doc:62ea0b845ca8#0-606"},"name":"read_span","type":"tool_use"}],"id":"msg_sq-1_1","model":"scripted","role":"assistant","stop_reason":"tool_use","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":100,"output_tokens":50}}

@@ -11,7 +11,7 @@ uv run parsec eval analyze results-change.json                     # why: the lo
 
 ## The seed suite and the harness tier
 
-`evals/cases/` holds 25 committed cases, and they run from a clean clone with no model, no network and no keys:
+`evals/cases/` holds 26 committed cases, and they run from a clean clone with no model, no network and no keys:
 
 ```sh
 uv run parsec eval run evals/cases --tier harness --out results.json
@@ -20,6 +20,7 @@ uv run parsec eval run evals/cases --tier harness --out results.json
 | Cases | What they target |
 | --- | --- |
 | 6 bug regressions (`ws0-`, `ws1-`, `ws2-`, `ws3-`) | The defects fixed in 0.2.0, each with the exact credence or verdict the fix produces |
+| 1 late fact (`e4-late-fact`) | A worker fetches a long paragraph, reads beyond the preview with `read_span`, then records the reservoir capacity |
 | 4 one-word differences (`g1-`) | Negation, antonym, entity swap, affixed negation: two premises per pair, never one |
 | 4 numeric facts (`num-`) | A planted page with a wrong figure, a sum, a unit conversion, a percent change |
 | 3 volatile facts (`vol-`) | Dated pages, each asked about "now" and about an earlier year |
@@ -43,7 +44,7 @@ A case carries exact gold in `expect`, scored by three mechanical metrics alongs
 | `verdict_match` | higher | The fraction of expected verdicts reached: run status, `verify` violations, sentences marked unverified, premises in conflict, claims flagged below the stakes threshold |
 | `exact_match` | higher | Short-answer cases only (below) |
 
-All 25 cases score exactly what they expect except one. `syn-natural-derivative` expects a blog retelling of a wire story to count as the same source (credence 0.60); the span clustering does not recognise a copy written in different words and scores it 0.76. That shortfall is the open question of source independence, and the suite records it rather than hiding it (`KNOWN_SHORTFALLS` in `tests/integration/test_seed_suite.py`).
+Of the 26 cases, 25 score exactly what they expect. `syn-natural-derivative` expects a blog retelling of a wire story to count as the same source (credence 0.60); the span clustering does not recognise a copy written in different words and scores it 0.76. That shortfall is the open question of source independence, and the suite records it rather than hiding it (`KNOWN_SHORTFALLS` in `tests/integration/test_seed_suite.py`).
 
 Cases also carry `claim_labels` (true or false per report claim, set independently of any nugget pattern), a `source_family`, and a `holdout` flag that covers whole families. These are for held-out calibration and are not scored yet.
 

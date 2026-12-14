@@ -9,6 +9,7 @@ seam that M3's subagents inherit.
 from __future__ import annotations
 
 from parsec import ids
+from parsec.config import behaviour_level
 from parsec.models.events import EventType
 from parsec.models.tools import FetchInput, FetchOutcome
 from parsec.retrieval.fetcher import Fetcher
@@ -17,6 +18,7 @@ from parsec.store.spans import SpanStore
 from parsec.tools.base import ToolContext
 
 PREVIEW_CHARS = 200
+READ_HINT = "Previews show the first 200 characters; use read_span to read a span in full."
 
 
 class FetchTool:
@@ -117,6 +119,8 @@ class FetchTool:
                 + " Try an HTML version of this document or a different source."
             )
         lines = [header]
+        if behaviour_level(ctx.config.span_reading) >= 1:
+            lines.append(READ_HINT)
         for sid_, _s, _e, text in span_rows:
             preview = " ".join(text[:PREVIEW_CHARS].split())
             lines.append(f"[{sid_}] {preview}")

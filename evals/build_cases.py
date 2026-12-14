@@ -1159,7 +1159,41 @@ def gaia_express_minutes() -> Case:
     return c
 
 
+def e4_late_fact() -> Case:
+    c = Case(
+        "e4-late-fact", "How much water does the Marlow reservoir hold?", "marlow-water",
+        "The capacity is near the end of a long span. Read beyond the fetch preview.",
+    )
+    fact = "The Marlow reservoir holds 7,381 gallons."
+    lead = (
+        "The water office maintains the reservoir and its surrounding paths. "
+        "Each spring the office publishes an inspection summary for local residents. "
+        "The summary covers access to the shoreline, the inlet and the outlet. "
+        "The district keeps copies of the supporting maps in the town archive. "
+        "Visitors can request the current maps from the district office. "
+        "Maintenance crews also check the footbridge and the fence around the site. "
+        "The inspection concludes with the following information about storage. "
+        "The final entry gives the full capacity at the normal operating level. "
+    )
+    page = c.page("capacity", "https://water.example.gov/marlow", lead + fact)
+    capacity = premise(page, fact)
+    c.plan("how much water does the Marlow reservoir hold")
+    c.subagent(
+        fetch(page),
+        {"tool": "read_span", "input": {"span_id": page.span(fact), "offset": 500}},
+        record(capacity), report(),
+    )
+    claim = S(fact, capacity, label=True)
+    c.write(claim)
+    c.expect_premises(1)
+    c.expect_credence(capacity, 0.9)
+    c.expect_credence(claim, 0.9)
+    c.expect_verdicts()
+    return c
+
+
 BUILDERS = (
+    e4_late_fact,
     # six bug regressions (WS0-WS3)
     ws0_wrong_number, ws1_same_span, ws1_finding_parent, ws3_conversion, ws2_now_and_then,
     ws1_alder_birch,

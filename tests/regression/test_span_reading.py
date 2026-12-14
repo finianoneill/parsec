@@ -1,7 +1,6 @@
 """E4: a worker must be able to read a late fact before citing it."""
 
 import httpx
-import pytest
 
 from parsec import cli, ids
 from parsec.config import new_session_behaviour
@@ -20,7 +19,6 @@ REF = ids.span_id(HASH, 0, len(PAGE))
 DRAFT = {"text": FACT, "span_refs": [REF]}
 
 
-@pytest.mark.xfail(strict=True, reason="E4")
 async def test_e4_text_late_in_a_span_can_be_read_and_recorded(
     db, blobs, clock, config, monkeypatch
 ):
@@ -44,11 +42,12 @@ async def test_e4_text_late_in_a_span_can_be_read_and_recorded(
 
     class Worker(PhaseScriptAdapter):
         async def complete(self, request):
-            for message in request.messages:
-                if isinstance(message["content"], list):
-                    for block in message["content"]:
-                        if block["type"] == "tool_result":
-                            observed[block["tool_use_id"]] = block["content"]
+            # Inspect the latest result on the very next turn, before replying.
+            content = request.messages[-1]["content"]
+            if isinstance(content, list):
+                for block in content:
+                    if block["type"] == "tool_result":
+                        observed[block["tool_use_id"]] = block["content"]
             return await super().complete(request)
 
     monkeypatch.setattr(cli, "adapter_factory", lambda cfg: Worker(script))
@@ -64,7 +63,6 @@ async def test_e4_text_late_in_a_span_can_be_read_and_recorded(
     assert (await run_replay(db, blobs, clock, cfg.session_id)).verified
 
 
-@pytest.mark.xfail(strict=True, reason="E4")
 async def test_e4_premise_cannot_cite_an_unseen_document(
     db, blobs, clock, config, event_log, sessions, ledger
 ):

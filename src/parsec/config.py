@@ -156,6 +156,7 @@ LEGACY_BEHAVIOUR: dict[str, BehaviourVersion] = {
     "recency": 1,          # 1: decay keyed on fetch time and newest source
     "run_status": 0,       # 0: `done` ignores how the subquestions ended
     "subagent_submit": 0,  # 0: nothing keeps a turn back for submit_report
+    "span_reading": 0,     # 0: previews only, corpus-wide premise lookup
     "compute_step": 0,     # 0: only a subagent can compute, from its own premises
 }
 # What a session started today records. Each correctness change bumps its own
@@ -181,6 +182,8 @@ CURRENT_BEHAVIOUR: dict[str, BehaviourVersion] = {
     # figures from premises recorded under any subquestion, as chains the
     # harness recomputes (loop.compute); one turn is reserved for it.
     "compute_step": 1,
+    # 1: read exact passages and restrict premise intake to visible documents.
+    "span_reading": "1-dev",
     # 2: premises are verbatim (no transform_note); a derived figure is a
     # `computes` finding the harness recomputes; a finding's numbers must
     # come from its premises.
@@ -283,6 +286,7 @@ class RunConfig(BaseModel):
     recency: BehaviourVersion = LEGACY_BEHAVIOUR["recency"]
     run_status: BehaviourVersion = LEGACY_BEHAVIOUR["run_status"]
     subagent_submit: BehaviourVersion = LEGACY_BEHAVIOUR["subagent_submit"]
+    span_reading: BehaviourVersion = LEGACY_BEHAVIOUR["span_reading"]
     compute_step: BehaviourVersion = LEGACY_BEHAVIOUR["compute_step"]
     # The session's reference time for "now", fixed at creation so nothing
     # downstream reads a clock (T4). None on recordings that predate it.

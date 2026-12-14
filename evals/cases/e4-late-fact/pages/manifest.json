@@ -1,0 +1,7 @@
+{
+  "https://water.example.gov/marlow": {
+    "file": "capacity.txt",
+    "content_type": "text/plain",
+    "role": "gold"
+  }
+}

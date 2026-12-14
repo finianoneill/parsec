@@ -46,7 +46,6 @@ from parsec.config import CacheMode, Clock, RunConfig, new_session_behaviour
 from parsec.gateway.base import ModelAdapter
 from parsec.gateway.gateway import ModelGateway
 from parsec.loop.agent import OrchestratorLoop, RunResult
-from parsec.retrieval.embeddings import EmbeddingCache, HashedNgramEmbedder
 from parsec.retrieval.fetcher import USER_AGENT, Fetcher
 from parsec.retrieval.providers import build_search_provider
 from parsec.retrieval.robots import RobotsPolicy
@@ -60,10 +59,7 @@ from parsec.store.notebook import Notebook
 from parsec.store.sessions import SessionStore
 from parsec.store.spans import SpanStore
 from parsec.tools.base import ToolContext, ToolRegistry
-from parsec.tools.fetch import FetchTool
-from parsec.tools.record_premises import RecordPremisesTool
-from parsec.tools.search_broad import SearchBroadTool
-from parsec.tools.search_within import SearchWithinTool
+from parsec.tools.subagent import subagent_tools
 
 
 @dataclass(frozen=True)
@@ -312,15 +308,10 @@ async def run_refresh(
         documents, blobs, clock, CacheMode.RECORD,
         transport=fetch_transport, robots=robots, user_agent=user_agent,
     )
-    tools: list = [
-        FetchTool(fetcher, spans),
-        RecordPremisesTool(dag, spans, documents),
-        SearchWithinTool(spans, EmbeddingCache(conn, HashedNgramEmbedder())),
-    ]
     provider = build_search_provider(refresh_config, conn, clock, transport=fetch_transport)
-    if provider is not None:
-        tools.append(SearchBroadTool(provider))
-    registry = ToolRegistry(tools)
+    registry = ToolRegistry(
+        subagent_tools(refresh_config, provider, fetcher, spans, dag, documents)
+    )
     ctx = ToolContext(conn, blobs, event_log, ledger, refresh_config, clock)
 
     loop = OrchestratorLoop(

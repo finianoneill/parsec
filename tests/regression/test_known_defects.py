@@ -37,6 +37,7 @@ from parsec import demo, ids
 from parsec.config import CURRENT_BEHAVIOUR
 from parsec.db.connection import open_db
 from parsec.gateway.fake_adapter import scripted_response
+from parsec.models.events import EventType
 from parsec.models.tools import ToolIntent
 from parsec.store.dag import DagStore
 from parsec.store.documents import DocumentStore
@@ -173,6 +174,8 @@ def intake_over(db, blobs, event_log, ledger, sessions, config, clock):
         url = "https://example.test/doc"
         documents.put_document(doc_hash, url, "text/plain", 200, len(raw), blobs.put(doc_text), {})
         documents.cache_put(ids.cache_key(url), url, doc_hash, "record")
+        event_log.append(current.session_id, "tool:fetch", EventType.FETCH_PERFORMED,
+                         {"doc_hash": doc_hash, "status_code": 200, "outcome": "ok"})
         rows, span_ids, pos = [], [], 0
         for sentence in doc_text.split("\n\n"):
             start, end = pos, pos + len(sentence)

@@ -28,12 +28,18 @@ Five node tiers, six typed edges — the edge type selects the verification stra
 | Tier | Node | Produced by |
 |---|---|---|
 | 0 | `SourceSpan` | fetch: verbatim text at `doc:<hash>#<start>-<end>` |
-| 1 | `Premise` | `record_premises`, after mechanical number/quote containment checks |
+| 1 | `Premise` | `record_premises`, after document visibility and mechanical number/quote containment checks |
 | 2 | `Finding` | subagent reports: derived via `deduces` / `induces` / `temporal` edges, or `computes` — a typed operation (unit conversion, sum, difference, ratio, percent change, rounding) the harness recomputes with exact decimal arithmetic |
 | 3 | `Synthesis` | cross-subagent merges (reserved) |
 | 4 | `ReportClaim` | one per factual sentence in the final answer |
 
 Conflicting evidence gets `contradicts` edges — and they participate in propagation: opposing support becomes disbelief, so two strong disagreeing sources land near "genuinely uncertain" instead of both reading as near-certain (on a mutable claim, newer evidence *supersedes* older instead). Credence propagates as `min(parents) × edge_penalty` along a derivation. Corroboration is counted once, inside the premise, as noisy-OR over independent *content* clusters — twelve syndicated copies of one wire story count once, whatever domains they sit on. A report claim is then exactly as credible as the weakest distinct fact it cites: citing more premises never raises it, and a finding cited beside its own parent premise is one line of evidence, not two. Recency is measured per observation, not per download. For facts classed as slow- or fast-changing (stable facts never decay), each supporting span is dated (a date the premise gives and the span states, else the document's publication date, else unknown) and decayed by its distance from the time the subquestion asks about — a 2019 figure is strong evidence for "what was it in 2019?" and weak evidence for "what is it now?". "Now" is the session's recorded reference time, never a clock. (Sessions recorded before observation dates existed keep the scoring they were recorded with, which aged evidence by fetch time.) Users see tiers plus uncertainty provenance — high / moderate / low, single source, conflicting sources, possibly stale, date unknown, superseded, unverified derivation — never raw numbers pretending to be calibrated probabilities. Once `parsec calibrate` has fitted your measured outcomes, tiers render with quantified ranges ("high (72–96%)").
+
+### Reading source spans
+
+In new sessions a worker can search, read and cite its own successful fetches and those of workers that completed before it started. A concurrent sibling's fetch stays invisible even if that sibling finishes first. The event log establishes this boundary on replay, when the corpus may already contain later fetches.
+
+`fetch` previews the first 200 characters of each span. `search_within` centres a preview on the first matching query token. For exact text, call `read_span(span_id, offset=0, length=800)` and follow `next_offset` until `(end of span)`. Offsets count characters within the span and the end offset is exclusive. The maximum length is 1,200 characters per call. The visibility check establishes access to a document. It does not track which characters a worker read.
 
 ## Determinism & budgets
 
