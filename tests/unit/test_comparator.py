@@ -238,3 +238,103 @@ def test_cli_strict_and_allow_added(tmp_path, capsys):
     assert cli.main([*args, "--json"]) == cli.EXIT_PARTIAL
     payload = json.loads(capsys.readouterr().out)
     assert payload["strict"] and payload["strict_failures"][0]["case_id"] == "c2"
+
+
+# --- E10: ways a regression could get past --strict --allow-added -----------
+
+
+def _rows(label: str, rows: list[tuple[str, dict, str | None]], metrics: list[dict]) -> dict:
+    payload = _run(label, {}, metrics)
+    payload["results"] = [
+        {"case_id": case_id, "session_id": f"eval-{case_id}", "status": "done",
+         "scores": dict(values), "turns": 1, "error": error}
+        for case_id, values, error in rows
+    ]
+    return payload
+
+
+def test_a_new_case_that_errors_fails_strict_even_when_additions_are_allowed():
+    base = _rows("a", [("c0", {"nugget_recall": 1.0}, None)], [HIGHER])
+    head = _rows(
+        "b",
+        [("c0", {"nugget_recall": 1.0}, None),
+         ("c1", {"nugget_recall": None}, "ScriptExhausted: no reply 1 for phase 'writer'")],
+        [HIGHER],
+    )
+    comparison = compare_runs(base, head, strict=True, allow_added=True)
+    assert comparison.newly_errored == ["c1"] and not comparison.ok
+    healthy = _rows(
+        "b", [("c0", {"nugget_recall": 1.0}, None), ("c1", {"nugget_recall": 1.0}, None)], [HIGHER]
+    )
+    assert compare_runs(base, healthy, strict=True, allow_added=True).ok
+
+
+def test_a_drop_smaller_than_display_rounding_still_fails_strict():
+    """0.9 -> 0.8999999 rounds to a delta of -0.0; strict compares unrounded."""
+    for before, after, metric in ((0.9, 0.8999999, HIGHER), (0.1, 0.1000001, BRIER)):
+        comparison = compare_runs(
+            _run("a", {"c": {metric["name"]: before}}, [metric]),
+            _run("b", {"c": {metric["name"]: after}}, [metric]),
+            strict=True,
+        )
+        assert not comparison.ok and len(comparison.strict_failures) == 1
+    same = _run("a", {"c": {"nugget_recall": 0.9}}, [HIGHER])
+    assert compare_runs(same, same, strict=True).ok
+
+
+def test_relabelling_a_metric_advisory_cannot_hide_its_drop():
+    advisory = {**HIGHER, "tier": "advisory"}
+    comparison = compare_runs(
+        _run("a", {"c": {"nugget_recall": 1.0}}, [HIGHER]),
+        _run("b", {"c": {"nugget_recall": 0.0}}, [advisory]),
+        strict=True, allow_added=True,
+    )
+    assert comparison.tier_conflicts == ["nugget_recall"]
+    assert comparison.strict_failures  # the baseline's tier decides
+    assert not comparison.ok
+    assert any("tier" in p for p in comparison.coverage_problems)
+
+
+def test_a_duplicate_case_id_cannot_mask_a_drop():
+    base = _rows("a", [("c0", {"nugget_recall": 1.0}, None)], [HIGHER])
+    head = _rows(
+        "b", [("c0", {"nugget_recall": 0.0}, None), ("c0", {"nugget_recall": 1.0}, None)], [HIGHER]
+    )
+    comparison = compare_runs(base, head, strict=True, allow_added=True)
+    assert not comparison.ok
+    assert comparison.invalid == ["duplicate case ID(s) in B: c0"]
+
+
+def test_malformed_payloads_are_not_compared():
+    bad_direction = {**HIGHER, "direction": "up"}
+    nan = _run("b", {"c": {"nugget_recall": float("nan")}}, [HIGHER])
+    good = _run("a", {"c": {"nugget_recall": 1.0}}, [HIGHER])
+    assert "non-finite score(s) in B: c/nugget_recall" in compare_runs(good, nan).invalid
+    twice = _run("b", {"c": {"nugget_recall": 1.0}}, [HIGHER, HIGHER])
+    assert "duplicate metric(s) in B: nugget_recall" in compare_runs(good, twice).invalid
+    odd = _run("b", {"c": {"nugget_recall": 1.0}}, [bad_direction])
+    assert "unknown direction in B for: nugget_recall" in compare_runs(odd, odd).invalid
+    for comparison in (compare_runs(good, nan), compare_runs(good, twice), compare_runs(odd, odd)):
+        assert not comparison.ok
+
+
+def test_strict_still_ignores_an_advisory_drop_both_runs_call_advisory():
+    judged = {"name": "synthesis", "tier": "advisory", "direction": "higher"}
+    comparison = compare_runs(
+        _run("a", {"c": {"synthesis": 0.9}}, [judged]),
+        _run("b", {"c": {"synthesis": 0.1}}, [judged]),
+        strict=True, allow_added=True,
+    )
+    assert comparison.ok and comparison.tier_conflicts == []
+
+
+def test_cli_reports_why_a_payload_was_refused(tmp_path, capsys):
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    a.write_text(json.dumps(_rows("a", [("c0", {"nugget_recall": 1.0}, None)], [HIGHER])))
+    b.write_text(json.dumps(_rows(
+        "b", [("c0", {"nugget_recall": 0.0}, None), ("c0", {"nugget_recall": 1.0}, None)], [HIGHER]
+    )))
+    args = ["eval", "compare", str(a), str(b), "--strict", "--allow-added", "--json"]
+    assert cli.main(args) == cli.EXIT_PARTIAL
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["invalid"] == ["duplicate case ID(s) in B: c0"]

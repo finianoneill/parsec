@@ -96,14 +96,23 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked --python 3.12
-      # A run that errors on a case still writes its results; the compare
-      # step is the gate (strict fails any case that errors in head only),
-      # so the run's own exit code is reported, not acted on.
+      # A run that errors on a case still writes its results, and the
+      # compare step judges them (strict fails a case that errors in head
+      # only). The exit code is kept for when there is nothing to compare
+      # against: then a failed head run fails the job itself.
       - name: Run the harness tier on the head
+        id: head
         run: |
+          set +e
           uv run --locked parsec eval run evals/cases --tier harness \
-            --label "head ${{ github.sha }}" --out "$RUNNER_TEMP/head.json" \
-            || echo "::warning::harness run on head exited $?"
+            --label "head ${{ github.sha }}" --out "$RUNNER_TEMP/head.json"
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ne 0 ]; then echo "::warning::harness run on head exited $code"; fi
+          if [ ! -s "$RUNNER_TEMP/head.json" ]; then
+            echo "::error::harness run on head wrote no results"
+            exit 1
+          fi
       - name: Run the harness tier on the PR base
         id: base
         if: github.event_name == 'pull_request'
@@ -118,9 +127,16 @@ jobs:
           fi
           cd "$RUNNER_TEMP/base"
           uv sync --locked --python 3.12
+          set +e
           uv run --locked parsec eval run evals/cases --tier harness \
-            --label "base $BASE_SHA" --out "$RUNNER_TEMP/base.json" \
-            || echo "::warning::harness run on base exited $?"
+            --label "base $BASE_SHA" --out "$RUNNER_TEMP/base.json"
+          code=$?
+          # A broken baseline is reported as the base's problem, not the PR's.
+          if [ "$code" -ne 0 ]; then echo "::warning::harness run on base $BASE_SHA exited $code"; fi
+          if [ ! -s "$RUNNER_TEMP/base.json" ]; then
+            echo "::error::harness run on base $BASE_SHA wrote no results; nothing to compare against"
+            exit 1
+          fi
       # Deterministic tier, so any per-case move the wrong way is real
       # (--strict). Cases and metrics the PR adds are allowed; removing one
       # still fails, so a regression cannot hide by deleting its case.
@@ -129,10 +145,22 @@ jobs:
         run: |
           uv run --locked parsec eval compare "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" \
             --strict --allow-added
-      - name: Keep main's results
-        if: github.event_name == 'push'
+      # With no comparison (a push to main, or a bootstrap PR), the head
+      # run's own exit code is the gate.
+      - name: Require a clean head run when nothing was compared
+        if: github.event_name == 'push' || steps.base.outputs.skip == 'true'
+        run: |
+          if [ "${{ steps.head.outputs.code }}" != "0" ]; then
+            echo "::error::harness run on head exited ${{ steps.head.outputs.code }}"
+            exit 1
+          fi
+      # Kept whether the job passed or failed, so a failure can be inspected.
+      - name: Keep the results
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: eval-harness-${{ github.sha }}
-          path: ${{ runner.temp }}/head.json
-          if-no-files-found: error
+          name: eval-harness-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/head.json
+            ${{ runner.temp }}/base.json
+          if-no-files-found: warn

@@ -46,9 +46,14 @@
   on any per-case mechanical score that moved the wrong way, however little,
   and on a case that errors only in the newer run; and `--allow-added`, which
   lets cases, metrics and scores the newer run adds through while anything it
-  dropped still fails. A new CI job, `eval-harness`, runs the harness tier on
-  each pull request's head and base commit and compares them with both. It
-  needs no keys. Pushes to `main` keep their results as an artifact.
+  dropped still fails. Strict compares scores unrounded, and fails a case the
+  newer run adds if it errors. In every mode, `eval compare` refuses results
+  files with duplicate case IDs or metrics, unknown directions or non-finite
+  scores, and takes each metric's tier from the baseline, so the newer run
+  cannot stop a metric gating by relabelling it advisory. A new CI job,
+  `eval-harness`, runs the harness tier on each pull request's head and base
+  commit and compares them with both flags. It needs no keys, fails when the
+  head run writes no results, and keeps both results files as an artifact.
 
 ## 0.2.1 — 2026-11-29
 
