@@ -41,6 +41,16 @@ In new sessions a worker can search, read and cite its own successful fetches an
 
 `fetch` previews the first 200 characters of each span. `search_within` centres a preview on the first matching query token. For exact text, call `read_span(span_id, offset=0, length=800)` and follow `next_offset` until `(end of span)`. Offsets count characters within the span and the end offset is exclusive. The maximum length is 1,200 characters per call. The visibility check establishes access to a document. It does not track which characters a worker read.
 
+### Comparing quantities
+
+New sessions compare numbers in premises and source spans by signed decimal value. For example, `−3,260.50` supports `-3260.5`. A change of sign or fractional digit fails containment unless the cited spans also contain the requested value. A unit written directly after a number keeps its fractional digits, so `$3.9B` does not match `$3.5B`. The parser recognises both ends of `10–20` as positive bounds and ignores span addresses, subquestion IDs and leading list markers. It keeps the original text offsets for each quantity.
+
+Each cited span is parsed on its own. If the indexer splits a figure between two adjacent spans, for example `-` at the end of one span and `12` at the start of the next, then neither span contains the complete value. A premise that states the complete figure fails containment until it supplies a `transform_note`. The indexer only splits a span this way when a paragraph has no sentence boundary within the maximum span length.
+
+Intake applies these checks when recording a premise and when attaching a corroborating source. When checking for duplicates, it also compares the order of distinct values so that a change from `-5` to `5` stays separate from the reverse change. Numeric containment alone cannot establish which entity a value belongs to or whether two quantities use the same units.
+
+The `quantities` behaviour version controls these checks. Sessions recorded before this version use the legacy number extractor on replay and ordinary verification. Rescoring an older graph applies the new checks to the stored premises without changing the graph or reconstructing premises that were previously merged.
+
 ## Determinism & budgets
 
 **Byte-identical replay** means: the canonical projection of the event stream (timestamps stripped; token and dollar debits kept) and the final answer blob are byte-equal between a run and its replay. Everything that could break this is engineered around it: content-derived IDs, canonical JSON everywhere, deterministic compaction, steering re-injection, clock-free credence. Concurrency doesn't break it either (`ask --parallel N`, N≤5): each subagent is its own event stream, the observed completion order is journaled as join events, and replay folds results in the *recorded* order through a deterministic scheduler — the Temporal pattern, so the projection compares per-stream plus join order.

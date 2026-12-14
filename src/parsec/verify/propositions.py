@@ -38,7 +38,8 @@ from __future__ import annotations
 
 import re
 
-from parsec.verify.containment import extract_numbers
+from parsec.verify.containment import number_set
+from parsec.verify.quantities import parse_quantities
 
 _DUP_TOKEN_RE = re.compile(r"[a-z0-9]+")
 # Token-set Jaccard: paraphrases of one sentence clear 0.8; a genuinely
@@ -96,12 +97,25 @@ def content_tokens(text: str) -> list[str]:
     return [token for token in dup_token_list(text) if token not in FUNCTION_WORDS]
 
 
+def _same_numbers(text: str, entry: dict, quantities_level: int) -> bool:
+    if number_set(text, quantities_level) != entry["numbers"]:
+        return False
+    if quantities_level < 1 or len(entry["numbers"]) < 2:
+        return True
+    # Tokenisation drops minus signs. A set alone cannot tell a move from
+    # -5 to 5 apart from a move from 5 to -5.
+    return [q.value for q in parse_quantities(text)] == [
+        q.value for q in parse_quantities(entry["text"])
+    ]
+
+
 def near_duplicate(
     text_a: str,
     tokens_a: frozenset[str],
     entry_b: dict,
     order_aware: bool = False,
     level: int | None = None,
+    quantities_level: int = 0,
 ) -> bool:
     """Is `text_a` the same proposition as the recorded premise `entry_b`
     ({"text", "tokens", "numbers"})? Quantities must match EXACTLY at every
@@ -123,11 +137,11 @@ def near_duplicate(
         return (
             bool(content)
             and content == content_tokens(entry_b["text"])
-            and set(extract_numbers(text_a)) == entry_b["numbers"]
+            and _same_numbers(text_a, entry_b, quantities_level)
         )
     if len(a & b) / len(a | b) < DUP_JACCARD:
         return False
-    if set(extract_numbers(text_a)) != entry_b["numbers"]:
+    if not _same_numbers(text_a, entry_b, quantities_level):
         return False
     if level >= 2:
         return (

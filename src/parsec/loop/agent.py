@@ -404,6 +404,7 @@ class OrchestratorLoop:
                     sentence_check=self.sentence_check,
                     derivations=self.derivations,
                     recency=2 if self.dated else 1,
+                    quantities=behaviour_level(self.config.quantities),
                 )
                 self.event_log.append(
                     sid, "harness", EventType.VERIFICATION_COMPLETED, vreport.to_payload()

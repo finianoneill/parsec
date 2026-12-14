@@ -126,6 +126,7 @@ def verify_session(
     sentence_check: bool = False,
     derivations: int = 1,
     recency: int = 1,
+    quantities: int = 0,
 ) -> VerificationReport:
     report = VerificationReport()
     # ORDER BY id, not insertion: concurrent subagents (M11) interleave row
@@ -154,7 +155,7 @@ def verify_session(
     _check_claim_paths(nodes, edges, report)
     _check_tier_integrity(nodes, edges, report)
     _check_corpus_integrity(conn, blobs, nodes, report)
-    _check_containment(nodes, edges, report, verbatim=derivations >= 2)
+    _check_containment(nodes, edges, report, verbatim=derivations >= 2, quantities=quantities)
     if derivations >= 2:
         _check_findings(nodes, report)
     if recency >= 2:
@@ -444,7 +445,8 @@ def _check_findings(nodes: dict[str, dict], report: VerificationReport) -> None:
 
 
 def _check_containment(
-    nodes: dict[str, dict], edges: list[dict], report: VerificationReport, verbatim: bool = False
+    nodes: dict[str, dict], edges: list[dict], report: VerificationReport,
+    verbatim: bool = False, quantities: int = 0,
 ) -> None:
     out = _out_edges(edges)
     for nid, node in nodes.items():
@@ -467,7 +469,7 @@ def _check_containment(
             # recorded at derivations >= 2 cannot carry a note. The premise
             # was accepted under the old rule, so this is reported as what
             # it now is — an unverified derivation — not as corruption.
-            for problem in check_containment(node["payload"]["text"], span_texts, None):
+            for problem in check_containment(node["payload"]["text"], span_texts, level=quantities):
                 report.advisories.append(
                     Violation(
                         "unverified-derivation", nid,
@@ -475,7 +477,9 @@ def _check_containment(
                     )
                 )
             continue
-        for problem in check_containment(node["payload"]["text"], span_texts, transform_note):
+        for problem in check_containment(
+            node["payload"]["text"], span_texts, transform_note, level=quantities
+        ):
             report.violations.append(Violation("containment", nid, problem))
 
 

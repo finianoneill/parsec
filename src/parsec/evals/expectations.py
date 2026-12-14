@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from parsec.config import CURRENT_BEHAVIOUR, RunConfig
+from parsec.config import CURRENT_BEHAVIOUR, RunConfig, behaviour_level
 from parsec.evals.case import Expectations
 from parsec.store.blobs import BlobStore
 from parsec.verify.credence import CredenceReport, compute_credences, credence_settings
@@ -139,7 +139,8 @@ def score_verdicts(
         actual["status"] = status
     if wanted.violations is not None:
         report = verify_session(
-            conn, blobs, session_id, sentence_check=True, derivations=2, recency=2
+            conn, blobs, session_id, sentence_check=True, derivations=2, recency=2,
+            quantities=behaviour_level(CURRENT_BEHAVIOUR["quantities"]),
         )
         actual["violations"] = sorted({v.check for v in report.violations})
     if wanted.unverified is not None:

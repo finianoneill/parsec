@@ -14,6 +14,7 @@ Workstreams (see the remediation design brief):
   WS1  claim credence double-counts cited evidence; intake dedup ignores
        word order
   WS3  any transform_note exempts every number in a premise
+  E2   intake drops signs and the fractional part of grouped decimals
   G1   intake merges premises that differ by one content word, or by a
        subject/object swap in a long sentence (claim_credence 3)
 
@@ -175,7 +176,7 @@ def intake_over(db, blobs, event_log, ledger, sessions, config, clock):
         documents.put_document(doc_hash, url, "text/plain", 200, len(raw), blobs.put(doc_text), {})
         documents.cache_put(ids.cache_key(url), url, doc_hash, "record")
         event_log.append(current.session_id, "tool:fetch", EventType.FETCH_PERFORMED,
-                         {"doc_hash": doc_hash, "status_code": 200, "outcome": "ok"})
+                         {"doc_hash": doc_hash, "url": url, "status_code": 200, "outcome": "ok"})
         rows, span_ids, pos = [], [], 0
         for sentence in doc_text.split("\n\n"):
             start, end = pos, pos + len(sentence)
@@ -353,3 +354,71 @@ async def test_g1_contradicting_sources_can_be_recorded_as_a_conflict(intake_ove
     for premise in (p_rose, p_fell):
         assert report.nodes[premise].conflicted
         assert report.nodes[premise].credence < alone
+
+
+# -- E2: quantity matching at premise intake ----------------------------------
+
+
+async def test_e2_signed_figure_is_not_contained_in_unsigned(intake_over, config):
+    record, dag, (span,) = intake_over("Marlow recorded a change of 12,400 units.")
+    result, = await record({"text": "Marlow recorded a change of -12,400 units.",
+                            "span_refs": [span]})
+    assert "'-12400'" in result.get("error", "")
+    assert not dag.nodes_for_session(config.session_id, tier=1)
+
+
+async def test_e2_grouped_decimals_differ(intake_over, config):
+    # The dedup tokeniser already sees different fractional digits. It is
+    # containment that currently accepts the wrong value here.
+    record, dag, (span,) = intake_over("Marlow recorded a change of 3,260.5 units.")
+    result, = await record({"text": "Marlow recorded a change of 3,260.9 units.",
+                            "span_refs": [span]})
+    assert "'3260.9'" in result.get("error", "")
+    assert not dag.nodes_for_session(config.session_id, tier=1)
+
+
+@pytest.mark.parametrize("same_batch", [True, False])
+async def test_e2_negative_and_positive_are_not_merged(intake_over, config, same_batch):
+    first = "Marlow recorded a change of 5 units."
+    second = "Marlow recorded a change of -5 units."
+    record, dag, (a, b) = intake_over(f"{first}\n\n{second}")
+    positive = {"text": first, "span_refs": [a]}
+    negative = {"text": second, "span_refs": [b]}
+    if same_batch:
+        results = await record(positive, negative)
+    else:
+        results = await record(positive) + await record(negative)
+    assert results[0]["premise_id"] != results[1]["premise_id"]
+    assert len(dag.nodes_for_session(config.session_id, tier=1)) == 2
+
+
+async def test_e2_legacy_intake_and_current_rescoring(intake_over, config, monkeypatch, capsys):
+    with monkeypatch.context() as legacy:
+        legacy.setitem(CURRENT_BEHAVIOUR, "quantities", 0)
+        record, _, (span,) = intake_over("Marlow recorded a change of 12,400 units.")
+        result, = await record({"text": "Marlow recorded a change of -12,400 units.",
+                                "span_refs": [span]})
+        assert "premise_id" in result
+
+    args = ["verify", config.session_id, "--data-dir", str(config.data_dir), "--json"]
+    assert cli.main(args) == cli.EXIT_OK
+    assert json.loads(capsys.readouterr().out)["violations"] == []
+    assert cli.main([*args, "--rescore-with", "current"]) != cli.EXIT_OK
+    violation, = json.loads(capsys.readouterr().out)["violations"]
+    assert violation["check"] == "containment" and "-12400" in violation["detail"]
+    assert cli.main(args) == cli.EXIT_OK
+
+
+async def test_e2_current_verification_accepts_equal_decimal_values(intake_over, config, capsys):
+    text = "Marlow recorded a change of -3260.5 units."
+    record, dag, (first, second) = intake_over(
+        text + "\n\nMarlow recorded a change of −3,260.50 units."
+    )
+    initial, = await record({"text": text, "span_refs": [first]})
+    repeat, = await record({"text": text, "span_refs": [second]})
+    assert repeat["duplicate"] and repeat["premise_id"] == initial["premise_id"]
+    edges = dag.edges_for_session(config.session_id)
+    assert len([e for e in edges if e["edge_type"] == "extracts"]) == 2
+    args = ["verify", config.session_id, "--data-dir", str(config.data_dir), "--json"]
+    assert cli.main(args) == cli.EXIT_OK
+    assert json.loads(capsys.readouterr().out)["violations"] == []
