@@ -43,7 +43,9 @@ In new sessions a worker can search, read and cite its own successful fetches an
 
 ### Comparing quantities
 
-New sessions compare numbers in premises and source spans by signed decimal value. For example, `−3,260.50` supports `-3260.5`. A change of sign or fractional digit fails containment unless the cited spans also contain the requested value. The parser recognises both ends of `10–20` as positive bounds and ignores span addresses, subquestion IDs and leading list markers. It keeps the original text offsets for each quantity.
+New sessions compare numbers in premises and source spans by signed decimal value. For example, `−3,260.50` supports `-3260.5`. A change of sign or fractional digit fails containment unless the cited spans also contain the requested value. A unit written directly after a number keeps its fractional digits, so `$3.9B` does not match `$3.5B`. The parser recognises both ends of `10–20` as positive bounds and ignores span addresses, subquestion IDs and leading list markers. It keeps the original text offsets for each quantity.
+
+Each cited span is parsed on its own. If the indexer splits a figure between two adjacent spans, for example `-` at the end of one span and `12` at the start of the next, then neither span contains the complete value. A premise that states the complete figure fails containment until it supplies a `transform_note`. The indexer only splits a span this way when a paragraph has no sentence boundary within the maximum span length.
 
 Intake applies these checks when recording a premise and when attaching a corroborating source. When checking for duplicates, it also compares the order of distinct values so that a change from `-5` to `5` stays separate from the reverse change. Numeric containment alone cannot establish which entity a value belongs to or whether two quantities use the same units.
 

@@ -63,7 +63,8 @@
 ### Fixed
 
 - **Signed numbers and grouped decimals.** New sessions reject a premise
-  that cites `12,400` for `-12,400` or `3,260.5` for `3,260.9`. Intake keeps
+  that cites `12,400` for `-12,400`, `3,260.5` for `3,260.9` or `$3.5B` for
+  `$3.9B`. Intake keeps
   opposite changes separate and accepts equivalent values such as
   `−3,260.50` and `-3260.5`. Replay and verification retain each session’s
   original rules. Use `parsec verify <session> --rescore-with current` to

@@ -9,13 +9,19 @@ from itertools import pairwise
 
 from parsec.ids import SPAN_ID_RE
 
-# These three patterns are shared with the frozen WS0 sentence checker.
+# SIGNED_NUMBER_RE and the two masks below are shared with the frozen WS0
+# sentence checker. Do not change them.
 # A minus following a word, digit, dot or closing bracket is a hyphen or
 # range separator ("COVID-19", "10-20"), not part of a negative number.
-SIGNED_NUMBER_RE = re.compile(
+_SIGNED_NUMBER = (
     r"(?<![\w.])(?:(?<![\w.)\]])([-\u2212])(?=\d))?"
-    r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?!\w)"
+    r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
 )
+SIGNED_NUMBER_RE = re.compile(_SIGNED_NUMBER + r"(?!\w)")
+# Quantity intake lets a unit follow a number ("$3.9B", "2.5kg"). The WS0
+# ending above makes the regex backtrack to the integer part of "3.9B" and
+# drop the fractional digits. This ending blocks that backtracking.
+_QUANTITY_RE = re.compile(_SIGNED_NUMBER + r"(?![\d_]|\.\d)")
 LEADING_MARKUP_RE = re.compile(r"^\s*(?:#{1,6}\s+|[-*+]\s+|\d{1,3}[.)]\s+)+")
 SUBQUESTION_ID_RE = re.compile(r"\bsq-(?:gap-|cov-)?\d+\b")
 _RANGE_DASHES = {"-", "–", "—", "−"}
@@ -39,7 +45,7 @@ def parse_quantities(text: str) -> list[Quantity]:
     """Parse asserted numbers in order. Offsets are half-open character indices."""
     masked = "".join(LEADING_MARKUP_RE.sub(_blank, line) for line in text.splitlines(True))
     masked = SUBQUESTION_ID_RE.sub(_blank, SPAN_ID_RE.sub(_blank, masked))
-    matches = list(SIGNED_NUMBER_RE.finditer(masked))
+    matches = list(_QUANTITY_RE.finditer(masked))
     bounds: set[int] = set()
     for i, (left, right) in enumerate(pairwise(matches)):
         if text[left.end():right.start()].strip() in _RANGE_DASHES:

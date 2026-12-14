@@ -29,10 +29,21 @@ from parsec.verify.quantities import canonical_values, parse_quantities
         ("1. A 12.5% share\n  2) A -1.5% change", {"12.5", "-1.5"}),
         ("doc:0123456789ab#140-312 [sq-2] sq-gap-3 sq-cov-4", set()),
         ("## 1. Finding from sq-2, net −1,000,000.250", {"-1000000.25"}),
+        ("$3.9B, 1.5x, 2.5kg, -12.5M and 10am", {"3.9", "1.5", "2.5", "-12.5", "10"}),
+        ("v2.0, 1.5.2 and x_3", set()),
     ],
 )
 def test_asserted_values(text, expected):
     assert canonical_values(text) == expected
+
+
+def test_unit_suffix_keeps_fractional_digits():
+    assert check_containment("Revenue is $3.9B", ["Revenue is $3.5B"], level=1)
+    assert not check_containment("Revenue is $3.9B", ["Revenue was 3.9B"], level=1)
+    # Legacy extraction reads both figures as 3; replay keeps that.
+    assert not check_containment("Revenue is $3.9B", ["Revenue is $3.5B"], level=0)
+    # The frozen WS0 sentence checker keeps its own extraction.
+    assert check_sentence("Revenue is $3.9B", ["Revenue is $3.5B"]) == []
 
 
 @pytest.mark.parametrize("dash", ["-", "–", "—", "−", " - "])
