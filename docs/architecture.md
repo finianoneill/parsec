@@ -41,6 +41,17 @@ In new sessions a worker can search, read and cite its own successful fetches an
 
 `fetch` previews the first 200 characters of each span. `search_within` centres a preview on the first matching query token. For exact text, call `read_span(span_id, offset=0, length=800)` and follow `next_offset` until `(end of span)`. Offsets count characters within the span and the end offset is exclusive. The maximum length is 1,200 characters per call. The visibility check establishes access to a document. It does not track which characters a worker read.
 
+### Fetching and network safety
+
+Live `fetch` and `robots.txt` requests pass through a shared network guard (`retrieval/net.py`):
+
+- Only `http` and `https` URLs without embedded credentials are allowed. Loopback, private (RFC 1918 / ULA), link-local (including cloud metadata `169.254.169.254`), CGNAT, multicast, reserved and unspecified IPs — as literals or via DNS resolution — and `.localhost` / `.local` / `.internal` hostnames are rejected before any request is sent.
+- Redirects are followed manually (capped at 5 hops), re-running both URL/IP validation and `robots.txt` checks on every hop.
+- Responses are streamed under a hard byte cap (10 MiB for pages, 500 KiB truncation for `robots.txt` per RFC 9309) and a single total timeout covering all hops and body reads.
+- Transient `5xx` and `429` responses are surfaced as tool errors and never written to `documents` or `cache_index`.
+- Per RFC 9309, a `4xx` `robots.txt` response allows fetching, while a `5xx` or unreachable `robots.txt` is treated as full disallow and is not cached.
+- Live tool dispatch is bounded by the session's remaining wall-clock budget (replays are unaffected).
+
 ### Comparing quantities
 
 New sessions compare numbers in premises and source spans by signed decimal value. For example, `−3,260.50` supports `-3260.5`. A change of sign or fractional digit fails containment unless the cited spans also contain the requested value. A unit written directly after a number keeps its fractional digits, so `$3.9B` does not match `$3.5B`. The parser recognises both ends of `10–20` as positive bounds and ignores span addresses, subquestion IDs and leading list markers. It keeps the original text offsets for each quantity.
