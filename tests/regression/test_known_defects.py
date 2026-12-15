@@ -548,3 +548,168 @@ def test_e8_export_case_refuses_unscoped_multi_session_data(tmp_path, capsys):
     code = cli.main(["eval", "export-case", str(case_dir)])
     assert code == cli.EXIT_USAGE
     assert not (case_dir / "corpus").exists()
+
+
+# -- Fetcher & robots hardening -----------------------------------------------
+
+
+@pytest.mark.xfail(strict=True, reason="fetcher-hardening: SSRF and redirect validation")
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1/admin",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://10.0.0.1/internal",
+        "http://[::1]/secret",
+        "http://localhost/local",
+        "https://public.test/redirect-to-metadata",
+    ],
+)
+async def test_fetcher_blocks_private_targets_and_redirects(url, db, blobs, clock):
+    """Fetcher must refuse non-http(s) schemes, loopback/private/link-local
+    IPs, localhost names, and redirects to any of them before sending a
+    request to the blocked target."""
+    import httpx
+
+    from parsec.config import CacheMode
+    from parsec.retrieval.fetcher import Fetcher
+
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if str(request.url) == "https://public.test/redirect-to-metadata":
+            return httpx.Response(302, headers={"location": "http://169.254.169.254/latest/meta-data/"})
+        return httpx.Response(200, text="sensitive")
+
+    fetcher = Fetcher(
+        DocumentStore(db, clock), blobs, clock, CacheMode.RECORD,
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(Exception):  # noqa: B017
+        await fetcher.fetch(url)
+    assert not any("169.254.169.254" in u or "127.0.0.1" in u or "10.0.0.1" in u for u in seen)
+
+
+@pytest.mark.xfail(strict=True, reason="fetcher-hardening: transient 5xx must not poison cache")
+async def test_fetcher_does_not_cache_transient_503(db, blobs, clock):
+    """A transient 503 response must not be cached in cache_index so a
+    subsequent live-prefer-cache fetch retries and gets the recovered page."""
+    import httpx
+
+    from parsec.config import CacheMode
+    from parsec.retrieval.fetcher import Fetcher
+
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(503, text="service unavailable")
+        return httpx.Response(
+            200,
+            content=b"<html><body><p>Recovered page content.</p></body></html>",
+            headers={"content-type": "text/html"},
+        )
+
+    transport = httpx.MockTransport(handler)
+    docs = DocumentStore(db, clock)
+    f1 = Fetcher(docs, blobs, clock, CacheMode.LIVE_PREFER_CACHE, transport=transport)
+    with pytest.raises(Exception):  # noqa: B017
+        await f1.fetch("https://example.test/flaky")
+
+    f2 = Fetcher(docs, blobs, clock, CacheMode.LIVE_PREFER_CACHE, transport=transport)
+    doc = await f2.fetch("https://example.test/flaky")
+    assert calls == 2
+    assert doc.status_code == 200
+    assert "Recovered page content." in doc.text
+
+
+@pytest.mark.xfail(strict=True, reason="fetcher-hardening: response body size cap")
+async def test_fetcher_rejects_oversized_body(db, blobs, clock):
+    """A response exceeding the size cap (e.g. 12 MB) must be rejected without
+    archiving the body into the blob store."""
+    import httpx
+
+    from parsec.config import CacheMode
+    from parsec.retrieval.fetcher import Fetcher
+
+    big = b"A" * (12 * 1024 * 1024)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=big, headers={"content-type": "text/plain"})
+
+    fetcher = Fetcher(
+        DocumentStore(db, clock), blobs, clock, CacheMode.RECORD,
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(Exception):  # noqa: B017
+        await fetcher.fetch("https://example.test/huge")
+    assert list(blobs.root.glob("*/*")) == []
+
+
+@pytest.mark.xfail(strict=True, reason="fetcher-hardening: RFC 9309 robots 5xx/unreachable disallow")
+@pytest.mark.parametrize("mode", ["503", "network_error"])
+async def test_robots_5xx_and_unreachable_disallow(mode, db, clock):
+    """Per RFC 9309, a 5xx or unreachable robots.txt must be treated as full
+    disallow (and not cached as allow)."""
+    import httpx
+
+    from parsec.retrieval.robots import RobotsPolicy
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if mode == "503":
+            return httpx.Response(503, text="server error")
+        raise httpx.ConnectError("connection refused")
+
+    policy = RobotsPolicy(
+        db, clock, "parsec-research-harness/0.1", transport=httpx.MockTransport(handler)
+    )
+    decision = await policy.check("https://example.test/article")
+    assert not decision.allowed
+    assert db.execute("SELECT COUNT(*) FROM robots_cache").fetchone()[0] == 0
+
+
+@pytest.mark.xfail(strict=True, reason="fetcher-hardening: wall-clock deadline on live tool dispatch")
+async def test_tool_dispatch_is_cut_at_wall_clock_budget(db, blobs, event_log, ledger, sessions, config, clock):
+    """A hanging live tool call must be cancelled at the remaining wall-clock
+    budget instead of hanging past max_wall_seconds."""
+    import asyncio
+
+    from pydantic import BaseModel
+
+    from parsec.config import CacheMode
+
+    class _Empty(BaseModel):
+        pass
+
+    class _HangingTool:
+        name = "hang"
+        description = "hangs"
+        input_model = _Empty
+        max_context_chars = 200
+        cancelled = False
+
+        async def run(self, input: _Empty, ctx: ToolContext) -> tuple[dict, str]:
+            try:
+                await asyncio.sleep(5.0)
+            except asyncio.CancelledError:
+                self.cancelled = True
+                raise
+            return {}, "done"
+
+    live_cfg = config.model_copy(update={"adapter": "anthropic", "cache_mode": CacheMode.RECORD})
+    sessions.create(live_cfg)
+    tool = _HangingTool()
+    registry = ToolRegistry([tool])
+    registry.wall_budget = lambda: (299.95, 300.0)  # 0.05s remaining
+    ctx = ToolContext(db, blobs, event_log, ledger, live_cfg, clock)
+
+    result = await asyncio.wait_for(
+        registry.dispatch(ToolIntent(tool_use_id="tu1", tool_name="hang", input={}), ctx),
+        timeout=1.0,
+    )
+    assert not result.ok
+    assert tool.cancelled
+    assert "wall-clock" in (result.error or "").lower()
