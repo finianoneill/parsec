@@ -28,21 +28,9 @@ from parsec.evals.metrics import (
 from parsec.evals.support import MechanicalSupportChecker, SupportChecker, score_claim_support
 from parsec.evals.trajectory import TrajectoryMetrics, compute_trajectory
 from parsec.gateway.base import ModelAdapter
-from parsec.gateway.gateway import ModelGateway
-from parsec.loop.agent import OrchestratorLoop
-from parsec.retrieval.fetcher import Fetcher
 from parsec.retrieval.search_provider import FixtureSearchProvider
+from parsec.runtime import build_runtime
 from parsec.store.blobs import BlobStore
-from parsec.store.coverage import CoverageLedger
-from parsec.store.dag import DagStore
-from parsec.store.documents import DocumentStore
-from parsec.store.event_log import EventLog
-from parsec.store.ledger import Ledger
-from parsec.store.notebook import Notebook
-from parsec.store.sessions import SessionStore
-from parsec.store.spans import SpanStore
-from parsec.tools.base import ToolContext, ToolRegistry
-from parsec.tools.subagent import subagent_tools
 
 AdapterFactory = Callable[[RunConfig], ModelAdapter]
 
@@ -226,24 +214,19 @@ async def run_and_score(
     premises were merged should still say so, not only that it died."""
     session_id = config.session_id
     case_id = result_id or case.case_id
-    event_log = EventLog(conn, clock)
-    ledger = Ledger(conn, clock)
-    sessions = SessionStore(conn, clock)
-    documents = DocumentStore(conn, clock)
-    spans = SpanStore(conn)
-    dag = DagStore(conn, event_log)
-
-    gateway = ModelGateway(adapter, event_log, blobs, ledger, config)
-    fetcher = Fetcher(documents, blobs, clock, config.cache_mode, transport=transport)
-    provider = FixtureSearchProvider(fixtures)
-    registry = ToolRegistry(
-        subagent_tools(config, provider, fetcher, spans, dag, documents)
+    rt = build_runtime(
+        config,
+        conn,
+        blobs,
+        clock,
+        adapter,
+        transport=transport,
+        respect_robots=False,
+        search_provider=FixtureSearchProvider(fixtures),
     )
-    ctx = ToolContext(conn, blobs, event_log, ledger, config, clock)
-    loop = OrchestratorLoop(
-        config, gateway, registry, ctx, sessions, dag, spans, documents,
-        CoverageLedger(conn, event_log), Notebook(conn, event_log, clock),
-    )
+    event_log = rt.event_log
+    ledger = rt.ledger
+    loop = rt.loop
 
     checker = support_checker or MechanicalSupportChecker()
     try:

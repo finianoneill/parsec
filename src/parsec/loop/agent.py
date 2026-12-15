@@ -27,18 +27,14 @@ permanent config fallback; it is also what `fork --at-call` requires.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import sqlite3
-from collections import Counter, deque
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, ClassVar
-
-from pydantic import ValidationError
+from typing import TYPE_CHECKING
 
 from parsec.config import (
-    MIN_SUBAGENT_TURNS,
     EffortLimits,
     RunConfig,
     behaviour_level,
@@ -47,59 +43,48 @@ from parsec.config import (
 from parsec.errors import (
     BudgetExceeded,
     HaltRequested,
-    ModelCallFailed,
-    ModelErrorKind,
-    ReplayDivergence,
 )
-from parsec.gateway.gateway import WALL_CLOCK_KIND, ModelGateway
-from parsec.loop import compaction, prompts, turns
+from parsec.gateway.gateway import ModelGateway
+from parsec.loop import gates, prompts, waves, writer
 from parsec.loop.citations import (
     CitationCheck,
-    check_citations,
     final_answer_of,
-    mark_unverified,
     write_claims,
 )
 from parsec.loop.compute import run_compute_step
+from parsec.loop.gates import WaveAllowance
+from parsec.loop.gates import cap_reason as _cap_reason
 from parsec.loop.states import AgentState, StateMachine
 from parsec.loop.status import unanswered_subquestions
 from parsec.loop.structured import (
     BriefSubmission,
     BriefSubmissionV2,
-    format_validation_errors,
     structured_call,
     validate_tool_call,
 )
+from parsec.loop.waves import SubagentOutcome, Submission, Subquestion
+from parsec.loop.writer import MAX_REPAIR_ROUNDS
 from parsec.models.events import EventType
 from parsec.models.gateway import ModelResponse
-from parsec.models.report import (
-    FindingDraft,
-    FindingDraftV2,
-    SubagentSubmission,
-    SubagentSubmissionV2,
-    submission_model,
-)
-from parsec.models.tools import ToolIntent
+from parsec.models.report import FindingDraft, FindingDraftV2
 from parsec.store.coverage import CoverageLedger
 from parsec.store.dag import DagStore
 from parsec.store.documents import DocumentStore
-from parsec.store.event_log import stream_scope
 from parsec.store.notebook import Notebook
 from parsec.store.sessions import SessionStore
 from parsec.store.spans import SpanStore
 from parsec.tools.base import ToolContext, ToolRegistry
 from parsec.verify.calibration import PlattScaling, tier_ranges
-from parsec.verify.computations import ComputationCheck, check_finding
+from parsec.verify.computations import ComputationCheck
 from parsec.verify.conflict import dual_perspective_question
 from parsec.verify.credence import (
     CredenceReport,
     annotate,
     compute_credences,
     credence_settings,
-    render_tier,
     source_tier,
 )
-from parsec.verify.dating import NOW, describe_interval, parse_interval, stated_dates
+from parsec.verify.dating import NOW
 from parsec.verify.nli import make_grounded_checker
 from parsec.verify.omission import OmissionReport, detect_omissions, extraction_note
 from parsec.verify.structural import verify_session
@@ -107,7 +92,6 @@ from parsec.verify.structural import verify_session
 if TYPE_CHECKING:
     from parsec.refresh import RefreshSeed  # refresh imports this module
 
-MAX_REPAIR_ROUNDS = 1
 MAX_BRIEF_ROUNDS = 3  # brief-gate edit rounds before the latest brief proceeds
 
 # Source-tier prior at/above which a source counts as PRIMARY: a fetch of
@@ -115,18 +99,21 @@ MAX_BRIEF_ROUNDS = 3  # brief-gate edit rounds before the latest brief proceeds
 # a silent downgrade to whatever secondary sources happened to extract.
 PRIMARY_SOURCE_TIER = 0.8
 
-Submission = SubagentSubmission | SubagentSubmissionV2
-
 _APPROVALS = frozenset({"approve", "approved", "ok", "yes", "y", "lgtm"})
 
-
-@dataclass
-class Subquestion:
-    sq_id: str
-    question: str
-    # recency >= 2: the time this subquestion asks about — "now" or a stored
-    # interval. None for sessions that predate target times.
-    target_time: str | None = None
+__all__ = [
+    "MAX_BRIEF_ROUNDS",
+    "MAX_REPAIR_ROUNDS",
+    "PRIMARY_SOURCE_TIER",
+    "Brief",
+    "OrchestratorLoop",
+    "RunResult",
+    "SubagentOutcome",
+    "Submission",
+    "Subquestion",
+    "WaveAllowance",
+    "_cap_reason",
+]
 
 
 @dataclass
@@ -140,46 +127,6 @@ class Brief:
     questions: list[str]
     # recency >= 2: one target time per question; None = all "now".
     target_times: list[str] | None = None
-
-
-@dataclass
-class SubagentOutcome:
-    """What a subagent task returns to the orchestrator; folding into shared
-    state happens at JOIN time, never inside the task (M11)."""
-
-    sq: Subquestion
-    submission: Submission | None
-    recorded_premises: list[str]
-    end_reason: str
-    turns: int
-    counted_global_turns: bool  # sequential mode already advanced self.turns
-    # subagent_submit >= 1: the report came from the reserved final turn, and
-    # what the harness had to drop from it to keep the rest.
-    forced: bool = False
-    dropped: list[str] = field(default_factory=list)
-    turn_cap: int = 0
-
-
-@dataclass(frozen=True)
-class WaveAllowance:
-    """Per-subagent budget slice, snapshotted at the dispatch boundary — a
-    deterministic point — so in-flight gates never read interleaving-
-    dependent global totals (M11)."""
-
-    usd: float
-    tokens: float
-
-
-def _cap_reason(exc: BudgetExceeded) -> str:
-    """Human-readable name for the tripped cap; the limit, not the live
-    spend, so the string replays identically."""
-    if exc.category == "usd":
-        return f"USD budget (${exc.cap:.2f}) exhausted"
-    if exc.category == "tokens":
-        return f"token budget ({int(exc.cap)}) exhausted"
-    if exc.category == "wall_seconds":
-        return f"wall-clock budget ({int(exc.cap)}s) exhausted"
-    return f"{exc.category} budget exhausted"
 
 
 @dataclass
@@ -872,329 +819,29 @@ class OrchestratorLoop:
         self.notebook.append(sid, "harness", "\n".join(md))
         return remaining
 
-    # -- subagents -----------------------------------------------------------
+    # -- subagents & waves (loop/waves.py) -----------------------------------
 
     async def _run_subagent(self, sq: Subquestion, remaining_sqs: int = 1) -> None:
-        """Sequential-mode dispatch (and gap-fill): run one subagent inline,
-        fold its report immediately — the v1 shape, byte-for-byte."""
-        outcome = await self._subagent_task(
-            sq, allowance=None, turn_cap=self._fair_turn_cap(remaining_sqs)
-        )
-        self._fold_in(outcome)
+        await waves.run_subagent(self, sq, remaining_sqs)
 
     async def _run_parallel(self, sm: StateMachine, subquestions: list[Subquestion]) -> bool:
-        """Concurrent waves of ≤ parallel_subagents (M11). Fan-out happens
-        only here, at the dispatch boundary; folds are serialized in join
-        order — observed live, scripted from the recording on replay."""
-        sid = self.config.session_id
-        queue = list(subquestions)
-        wave_index = 0
-        partial = False
-        while queue:
-            if self._gate() or await self._cost_gate():
-                partial = True  # leftover sqs stay open; run() closes them as blocked
-                break
-            n = min(self.config.budgets.parallel_subagents, len(queue))
-            wave, queue = queue[:n], queue[n:]
-            sm.transition(
-                AgentState.DISPATCHING,
-                f"wave {wave_index + 1}: " + ", ".join(sq.sq_id for sq in wave),
-            )
-            self._notify(sm)
-            allowance = self._wave_allowance(len(wave))
-            turn_cap = self._fair_turn_cap(len(wave) + len(queue))
-            sm.transition(AgentState.COLLECTING, f"{len(wave)} subagents concurrent")
-            self._notify(sm)
-
-            done_order: list[str] = []
-
-            # Bound as defaults: each wave's tasks see that wave's values even
-            # if a later refactor lets them outlive the loop iteration.
-            async def run_one(
-                sq: Subquestion,
-                allowance: WaveAllowance = allowance,
-                turn_cap: int = turn_cap,
-                done_order: list[str] = done_order,
-            ) -> SubagentOutcome:
-                try:
-                    return await self._subagent_task(sq, allowance, turn_cap)
-                finally:
-                    done_order.append(sq.sq_id)
-
-            outcomes = {
-                o.sq.sq_id: o
-                for o in await asyncio.gather(*(run_one(sq) for sq in wave))
-            }
-            scripted = (
-                self.scripted_join_order[wave_index]
-                if wave_index < len(self.scripted_join_order)
-                else None
-            )
-            join_order = scripted if scripted and sorted(scripted) == sorted(done_order) else done_order
-            for join_index, sq_id in enumerate(join_order):
-                self.event_log.append(
-                    sid,
-                    "harness",
-                    EventType.SUBAGENT_JOINED,
-                    {"wave": wave_index, "join_index": join_index, "sq_id": sq_id},
-                )
-                self._fold_in(outcomes[sq_id])
-            self._notify(sm)
-            wave_index += 1
-        return partial
+        return await waves.run_parallel(self, sm, subquestions)
 
     def _wave_allowance(self, n: int) -> WaveAllowance:
-        """Split the remaining budget across the wave. Snapshotted at the
-        dispatch boundary, where ledger totals are still deterministic."""
-        sid = self.config.session_id
-        b = self.config.budgets
-        remaining_usd = max(0.0, b.max_usd - self.ledger.spent_usd(sid))
-        remaining_tokens = max(0.0, b.max_total_tokens - self.ledger.spent_tokens(sid))
-        return WaveAllowance(usd=remaining_usd / n, tokens=remaining_tokens / n)
+        return gates.wave_allowance(self, n)
 
     def _fair_turn_cap(self, remaining_sqs: int) -> int:
-        """Per-subagent turn cap: the effort cap, shrunk to a fair share of
-        the remaining global turn budget (one turn reserved for the writer).
-        Without this, early subagents run to their full cap and starve the
-        tail of the plan into "blocked before dispatch". Snapshotted at the
-        dispatch boundary, like the wave allowance."""
-        remaining_turns = self.config.budgets.max_turns - self._turns_held_back - self.turns
-        share = max(1, remaining_turns // max(1, remaining_sqs))
-        return min(self.effort_limits.max_turns_per_subagent, share)
+        return gates.fair_turn_cap(self, remaining_sqs)
 
     async def _subagent_task(
         self, sq: Subquestion, allowance: WaveAllowance | None, turn_cap: int
     ) -> SubagentOutcome:
-        """One subagent: own context, own event stream, retrieval tools only
-        (T6). allowance=None means sequential mode (global gates, global turn
-        counter, live steering — the v1 semantics, unchanged)."""
-        with stream_scope(sq.sq_id):
-            return await self._subagent_body(sq, allowance, turn_cap)
-
-    async def _subagent_body(
-        self, sq: Subquestion, allowance: WaveAllowance | None, turn_cap: int
-    ) -> SubagentOutcome:
-        cfg = self.config
-        sid = cfg.session_id
-        sequential = allowance is None
-        actor = f"subagent:{sq.sq_id}"
-        # Research calls get the plain wall cap: the writer's 1.25x grace must
-        # not leak into gap-fill or coverage-retry subagents dispatched after
-        # a writer pass (the next writer/repair call re-arms it).
-        self._wall_grace = False
-        if sq.target_time is not None:
-            # What record_premises stamps on premises this stream records.
-            self.ctx.stream_targets[sq.sq_id] = sq.target_time
-        self.event_log.append(sid, actor, EventType.SUBAGENT_STARTED, {"sq_id": sq.sq_id})
-        tool_schemas = self.registry.export_schemas(cfg)
-        # The per-phase immutable prefix, counted by the compaction trigger
-        # (the old char trigger ignored it and could not react to overflow).
-        static_chars = compaction.static_prefix_chars(
-            prompts.subagent_system(cfg), [*tool_schemas, prompts.submit_report_schema(cfg)]
-        )
-        messages: list[dict] = [
-            {
-                "role": "user",
-                "content": prompts.subagent_user_prompt(
-                    sq.sq_id, sq.question, self.brief_scope, sq.target_time,
-                    prompts.today_of(cfg),
-                ),
-            }
-        ]
-        recorded_premises: list[str] = []  # premise IDs this subagent recorded
-        subagent_turns = 0
-        submission: Submission | None = None
-        end_reason = ""
-        forced = False            # the accepted report came from the reserved turn
-        dropped: list[str] = []   # what was cut from it to keep the rest
-        # Token anchor for the compaction estimate: the total usage the model
-        # reported for the previous turn (None after compaction rewrites the
-        # transcript — the model has not seen the new one yet).
-        last_usage: int | None = None
-        overflow_rungs = 0
-
-        try:
-            while submission is None:
-                gate_reason = self._subagent_gate(sq.sq_id, allowance, subagent_turns, turn_cap)
-                if gate_reason:
-                    end_reason = f"{gate_reason} before submit_report"
-                    break
-                if sequential:
-                    # Live steering into a CONCURRENT subagent would be
-                    # interleaving-dependent; parallel mode drains steering
-                    # only at orchestrator-stream boundaries.
-                    messages = self._drain_steering(messages)
-                left = turns.turns_left(turn_cap, subagent_turns)
-                reserved = self.submit_reserved and turns.is_reserved(left)
-                if (
-                    not self.submit_reserved
-                    and subagent_turns == turn_cap - 1
-                    and (not messages or messages[-1].get("content") != prompts.FINAL_TURN_NUDGE)
-                ):
-                    # Deterministic (pure function of the turn count and
-                    # transcript), so replay re-injects identically in both
-                    # dispatch modes; the tail guard keeps overflow-retry
-                    # iterations of the same turn from stacking duplicates.
-                    messages.append({"role": "user", "content": prompts.FINAL_TURN_NUDGE})
-                messages, compacted = self._compact_if_needed(
-                    messages, sq, recorded_premises, static_chars, last_usage
-                )
-                if compacted:
-                    last_usage = None
-                nudge = turns.nudge_for(left) if self.submit_reserved else None
-                if nudge and (not messages or messages[-1].get("content") != nudge):
-                    # After compaction, so a rebuilt transcript still ends
-                    # with it. A pure function of the turn count, like the
-                    # legacy nudge: replay re-injects it identically.
-                    messages.append({"role": "user", "content": nudge})
-                try:
-                    resp = await self.gateway.complete(
-                        prompts.build_subagent_request(
-                            cfg, tool_schemas, list(messages),
-                            tool_choice=turns.FORCE_SUBMIT if reserved else None,
-                        )
-                    )
-                except ModelCallFailed as exc:
-                    if exc.error_kind == ModelErrorKind.CONTEXT_OVERFLOW and overflow_rungs < 3:
-                        # The estimate was wrong — the API said so. Escalate
-                        # one rung per consecutive overflow and retry the
-                        # turn (the failed call is journaled, costs no
-                        # tokens, and does not count as a turn). Past rung 3
-                        # the failure propagates and the subagent dies as
-                        # before.
-                        overflow_rungs += 1
-                        est = compaction.estimate_tokens(messages, static_chars, last_usage)
-                        messages = self._compact_reactive(
-                            messages, sq, recorded_premises, static_chars, overflow_rungs, est
-                        )
-                        last_usage = None
-                        continue
-                    raise
-                u = resp.usage
-                last_usage = (
-                    u.input_tokens + u.output_tokens
-                    + u.cache_read_input_tokens + u.cache_creation_input_tokens
-                )
-                if sequential:
-                    self.turns += 1
-                subagent_turns += 1
-                self._notify_progress()
-
-                if reserved:
-                    # The one call that had to be the report. Whatever came
-                    # back, this subagent is finished: keep what is valid.
-                    submission, dropped, failure = self._forced_submission(resp, recorded_premises)
-                    if submission is None:
-                        end_reason = (
-                            f"subagent turn cap ({turn_cap}) reached; "
-                            f"forced submit_report invalid: {failure}"
-                        )
-                    else:
-                        forced = True
-                        await self._run_tools(resp, recorded_premises, skip_submit=True)
-                    break
-                if resp.stop_reason == "tool_use":
-                    submission, submit_problems = self._extract_submission(resp, recorded_premises)
-                    if submission is not None:
-                        # Report accepted — but first run the sibling tool
-                        # calls: record_premises alongside submit_report must
-                        # still land in the DAG, not be silently dropped.
-                        await self._run_tools(resp, recorded_premises, skip_submit=True)
-                        break
-                    messages.append({"role": "assistant", "content": resp.content})
-                    messages.append(
-                        {
-                            "role": "user",
-                            "content": await self._run_tools(
-                                resp, recorded_premises, submit_problems=submit_problems
-                            ),
-                        }
-                    )
-                    self._notify_progress()
-                    continue
-                if resp.stop_reason == "max_tokens":
-                    messages.append({"role": "assistant", "content": resp.content})
-                    messages.append({"role": "user", "content": prompts.TRUNCATED_NUDGE})
-                    continue
-                if resp.stop_reason in ("end_turn", "stop_sequence"):
-                    end_reason = "subagent ended without calling submit_report"
-                    break
-                raise RuntimeError(f"unhandled stop_reason in subagent: {resp.stop_reason}")
-        except (HaltRequested, ReplayDivergence):
-            raise  # session-level: user abort / replay integrity
-        except ModelCallFailed as exc:
-            # M11 failure semantics: the failure was journaled by the gateway
-            # (replay reproduces it at the same per-stream call); this
-            # subagent dies, the wave survives, the coverage row resolves.
-            self.event_log.append(
-                sid, actor, EventType.ERROR,
-                {"kind": "model_call_failed", "detail": str(exc), "sq_id": sq.sq_id},
-            )
-            return SubagentOutcome(
-                sq, None, recorded_premises,
-                f"model call failed: {exc}", subagent_turns, sequential,
-            )
-        except BudgetExceeded:
-            raise  # hard session-level breach propagates
-        except Exception as exc:
-            # Harness-side failure: still resolvable, still journaled.
-            self.event_log.append(
-                sid, actor, EventType.ERROR,
-                {"kind": type(exc).__name__, "detail": str(exc), "sq_id": sq.sq_id},
-            )
-            return SubagentOutcome(
-                sq, None, recorded_premises,
-                f"subagent failed: {type(exc).__name__}: {exc}", subagent_turns, sequential,
-            )
-        return SubagentOutcome(
-            sq, submission, recorded_premises, end_reason, subagent_turns, sequential,
-            forced=forced, dropped=dropped, turn_cap=turn_cap,
-        )
+        return await waves.subagent_task(self, sq, allowance, turn_cap)
 
     def _subagent_gate(
         self, stream: str, allowance: WaveAllowance | None, subagent_turns: int, turn_cap: int
     ) -> str | None:
-        """The tripped cap's name, or None to keep going. Sequential: the v1
-        global gate. Parallel: stream-local spend vs the wave allowance only —
-        a concurrent gate must not read totals that depend on sibling
-        interleaving (T8), or replay diverges. turn_cap is the fair-share
-        slice of the effort limit, fixed at the dispatch boundary."""
-        if allowance is None:
-            if self._gate():
-                return self.gate_reason or "budget exhausted"
-            if subagent_turns >= turn_cap:
-                return f"subagent turn cap ({turn_cap}) reached"
-            return None
-        if self.halt_requested:
-            raise HaltRequested()
-        if subagent_turns >= turn_cap:
-            return f"subagent turn cap ({turn_cap}) reached"
-        spend = self.gateway.stream_spend.get(stream, {})
-        if spend.get("usd", 0.0) >= allowance.usd:
-            return "wave USD allowance exhausted"
-        if spend.get("tokens", 0.0) >= allowance.tokens:
-            return "wave token allowance exhausted"
-        return None
-
-    _RUNG_ACTIONS: ClassVar[dict[int, str]] = {1: "evict", 2: "reconstruct", 3: "reset"}
-
-    def _apply_rung(
-        self, rung: int, messages: list[dict], sq: Subquestion, recorded_premises: list[str]
-    ) -> tuple[list[dict], int]:
-        """One ladder rung (§7); returns (messages, evicted_result_count)."""
-        cfg = self.config
-        prompt = prompts.subagent_user_prompt(
-            sq.sq_id, sq.question, self.brief_scope, sq.target_time, prompts.today_of(cfg)
-        )
-        if rung == 1:
-            return compaction.evict_tool_results(messages, cfg.evict_keep_last)
-        if rung == 2:
-            workspace = compaction.render_workspace(
-                self._premise_slice_lines(recorded_premises),
-                self.notebook.render(cfg.session_id),
-            )
-            return compaction.reconstruct_context(prompt, workspace), 0
-        return compaction.reset_context(prompt, self._premise_texts(recorded_premises)), 0
+        return gates.subagent_gate(self, stream, allowance, subagent_turns, turn_cap)
 
     def _journal_compaction(
         self, actor: str, trigger: str, action: str, evicted: int,
@@ -1210,58 +857,6 @@ class OrchestratorLoop:
         if level is not None:
             payload["level"] = level
         self.event_log.append(self.config.session_id, actor, EventType.CONTEXT_COMPACTED, payload)
-
-    def _compact_if_needed(
-        self,
-        messages: list[dict],
-        sq: Subquestion,
-        recorded_premises: list[str],
-        static_chars: int,
-        last_usage: int | None,
-    ) -> tuple[list[dict], bool]:
-        """Proactive compaction (§7): when the token estimate — system +
-        tools + transcript, floored by the previous response's journaled
-        usage — crosses the cap, walk the ladder until the estimate fits
-        (rung 3 is the floor either way). Pure function of the transcript
-        and recorded data — replays deterministically."""
-        cfg = self.config
-        before = compaction.estimate_tokens(messages, static_chars, last_usage)
-        if before <= cfg.max_context_tokens:
-            return messages, False
-        rung = 1
-        messages, evicted = self._apply_rung(rung, messages, sq, recorded_premises)
-        # Post-rung estimates carry no usage anchor: the model has not seen
-        # the compacted transcript yet.
-        while (
-            rung < 3
-            and compaction.estimate_tokens(messages, static_chars, None) > cfg.max_context_tokens
-        ):
-            rung += 1
-            messages, _ = self._apply_rung(rung, messages, sq, recorded_premises)
-        self._journal_compaction(
-            f"subagent:{sq.sq_id}", "proactive", self._RUNG_ACTIONS[rung], evicted,
-            before, compaction.estimate_tokens(messages, static_chars, None),
-        )
-        return messages, True
-
-    def _compact_reactive(
-        self,
-        messages: list[dict],
-        sq: Subquestion,
-        recorded_premises: list[str],
-        static_chars: int,
-        rung: int,
-        tokens_before: int,
-    ) -> list[dict]:
-        """Reactive compaction: the API rejected the call as context_overflow,
-        so the estimate was wrong — apply exactly the given rung (one harder
-        per consecutive overflow) and let the caller retry the turn."""
-        messages, evicted = self._apply_rung(rung, messages, sq, recorded_premises)
-        self._journal_compaction(
-            f"subagent:{sq.sq_id}", "overflow", self._RUNG_ACTIONS[rung], evicted,
-            tokens_before, compaction.estimate_tokens(messages, static_chars, None),
-        )
-        return messages
 
     def _ordered_rows(self, tier: int, ordered_ids: list[str]) -> list:
         rows = {
@@ -1296,358 +891,19 @@ class OrchestratorLoop:
             lines.append(f"- [{pid}] {p['text']} ({provenance})")
         return lines
 
-    def _extract_submission(
-        self, resp: ModelResponse, recorded_premises: list[str]
-    ) -> tuple[Submission | None, list[str]]:
-        """Validate a submit_report call if present. Returns (submission,
-        problems): an invalid submission comes back as None plus the
-        per-field schema errors and semantic problems (Phase 3), which
-        _run_tools feeds to the model as the corrective — the subagent's
-        turn loop is the bounded repair channel."""
-        for block in resp.tool_uses:
-            if block.get("name") != "submit_report":
-                continue
-            try:
-                submission = submission_model(self.config).model_validate(
-                    block.get("input", {})
-                )
-            except ValidationError as exc:
-                return None, format_validation_errors(exc)
-            # Semantic checks past the schema: findings and conflicts must
-            # rest on premise IDs THIS subagent recorded (T6 ownership).
-            problems: list[str] = []
-            allowed = set(recorded_premises)
-            findings: list[FindingDraft | FindingDraftV2] = list(submission.findings)
-            for i, f in enumerate(findings):
-                bad = sorted(set(f.premise_ids) - allowed)
-                if bad:
-                    problems.append(
-                        f"findings[{i}].premise_ids: {', '.join(bad)} were not recorded by you "
-                        "in this subquestion (use record_premises first, then cite its IDs)"
-                    )
-            for i, c in enumerate(submission.conflicts):
-                bad = sorted({c.a, c.b} - allowed)
-                if bad:
-                    problems.append(
-                        f"conflicts[{i}]: {', '.join(bad)} were not recorded by you in this subquestion"
-                    )
-            if not problems and self.derivations >= 2:
-                # A finding's numbers must come from its premises, and a
-                # computes finding's arithmetic must hold. A mismatch goes
-                # back with the expected value, so one round trip fixes it.
-                for i, f in enumerate(findings):
-                    check = self._check_finding(f)
-                    problems += [f"findings[{i}]: {p}" for p in check.problems]
-            if problems:
-                return None, problems
-            return submission, []
-        return None, []
-
-    def _forced_submission(
-        self, resp: ModelResponse, recorded_premises: list[str]
-    ) -> tuple[Submission | None, list[str], str]:
-        """The report from the reserved final turn: (submission, notes on
-        what was dropped from it, why there is none). A report that fits the
-        schema is always kept, less whatever in it breaks a rule; one that
-        does not fit, or no report at all, leaves the subquestion to the
-        no-submission path with the reason."""
-        block = next((b for b in resp.tool_uses if b.get("name") == turns.SUBMIT_REPORT), None)
-        if block is None:
-            if resp.stop_reason == "max_tokens":
-                return None, [], "the response was cut off by the length limit"
-            return None, [], "the response did not call submit_report"
-        try:
-            submission = submission_model(self.config).model_validate(block.get("input", {}))
-        except ValidationError as exc:
-            return None, [], "; ".join(format_validation_errors(exc))
-
-        def finding_problems(finding: FindingDraft | FindingDraftV2) -> list[str]:
-            if self.derivations < 2:
-                return []
-            return self._check_finding(finding).problems
-
-        kept, dropped = turns.salvage(submission, recorded_premises, finding_problems)
-        return kept, dropped, ""
-
     def _check_finding(self, finding: FindingDraft | FindingDraftV2) -> ComputationCheck:
-        recorded = {
-            row["node_id"]: json.loads(row["payload_json"])["text"]
-            for row in self.dag.nodes_for_session(self.config.session_id, tier=1)
-        }
-        texts = {pid: recorded[pid] for pid in finding.premise_ids if pid in recorded}
-        operation = getattr(finding, "operation", None)
-        return check_finding(
-            finding.text,
-            finding.edge_type,
-            operation.model_dump(exclude_none=True) if operation is not None else None,
-            texts,
-        )
-
-    async def _run_tools(
-        self,
-        resp: ModelResponse,
-        recorded_premises: list[str],
-        skip_submit: bool = False,
-        submit_problems: list[str] | None = None,
-    ) -> list[dict]:
-        blocks = []
-        for tool_use in resp.tool_uses:
-            if tool_use.get("name") == "submit_report":
-                if skip_submit:
-                    continue  # the submission validated; nothing to correct
-                # Reached only when validation failed above: the corrective
-                # names each problem (Phase 3) — the model can only fix what
-                # it can locate.
-                problem_text = "\n".join(f"- {p}" for p in submit_problems or [])
-                blocks.append(
-                    {
-                        "type": "tool_result",
-                        "tool_use_id": tool_use["id"],
-                        "content": (
-                            "invalid submit_report:\n"
-                            + (problem_text or "- the submission did not match the schema")
-                            + "\nFix these problems and call submit_report again."
-                        ),
-                        "is_error": True,
-                    }
-                )
-                continue
-            intent = ToolIntent(
-                tool_use_id=tool_use["id"], tool_name=tool_use["name"], input=tool_use["input"]
-            )
-            result = await self.registry.dispatch(intent, self.ctx)
-            if result.ok and result.tool_name == "record_premises" and result.full_blob:
-                full = json.loads(self.blobs.get_text(result.full_blob))
-                recorded_premises += [
-                    r["premise_id"] for r in full.get("results", []) if "premise_id" in r
-                ]
-            blocks.append(
-                {
-                    "type": "tool_result",
-                    "tool_use_id": result.tool_use_id,
-                    "content": result.truncated_text if result.ok else (result.error or "tool failed"),
-                    "is_error": not result.ok,
-                }
-            )
-        return blocks
+        return waves.check_finding_draft(self, finding)
 
     def _fold_in(self, outcome: SubagentOutcome) -> None:
-        """The join: write Finding nodes/edges from a validated submission,
-        set the coverage status, distill into the notebook, and fix the
-        writer's input order. Runs in the orchestrator stream — under
-        concurrency this is the ONLY place subagent results touch shared
-        state, and it runs in the recorded join order (M11)."""
-        sq = outcome.sq
-        submission = outcome.submission
-        recorded_premises = outcome.recorded_premises
-        end_reason = outcome.end_reason
-        if not outcome.counted_global_turns:
-            self.turns += outcome.turns
-        for pid in recorded_premises:
-            if pid not in self._writer_premises:
-                self._writer_premises.append(pid)
-        sid = self.config.session_id
-        actor = f"subagent:{sq.sq_id}"
-        finding_ids: list[str] = []
-        if submission is None:
-            status = "blocked" if not recorded_premises else "partial"
-            reason: str | None = end_reason or "no report submitted"
-            self.coverage.set_status(sid, sq.sq_id, status, reason)
-            dead_ends: list[str] = []
-        else:
-            drafts: list[FindingDraft | FindingDraftV2] = list(submission.findings)
-            for f in drafts:
-                payload: dict = {
-                    "text": f.text, "premise_ids": f.premise_ids, "edge_type": f.edge_type,
-                }
-                operation = getattr(f, "operation", None)
-                if operation is not None:
-                    # Recomputed here rather than carried over from validation:
-                    # the stored status is a pure function of what is stored.
-                    payload["operation"] = operation.model_dump(exclude_none=True)
-                    payload["status"] = self._check_finding(f).status
-                fid = self.dag.add_node(sid, "Finding", payload)
-                for pid in f.premise_ids:
-                    self.dag.add_edge(sid, fid, pid, f.edge_type)
-                finding_ids.append(fid)
-                if fid not in self._writer_findings:
-                    self._writer_findings.append(fid)
-            for c in submission.conflicts:
-                self.dag.add_edge(sid, c.a, c.b, "contradicts", {"note": c.note})
-            status = submission.status
-            reason = "; ".join(submission.dead_ends) if status == "blocked" else None
-            if status == "blocked" and not reason:
-                reason = "subagent reported blocked"
-            if status == "partial" and self.submit_reserved:
-                # A partial row used to carry no reason at all, so the
-                # writer, the coverage retry and the footer had nothing to
-                # say about what was missing.
-                reason = turns.partial_reason(
-                    outcome.forced, outcome.turn_cap, submission.dead_ends,
-                    submission.summary, outcome.dropped,
-                )
-            self.coverage.set_status(sid, sq.sq_id, status, reason)
-            dead_ends = submission.dead_ends
+        waves.fold_in(self, outcome)
 
-        completed: dict = {
-            "sq_id": sq.sq_id,
-            "status": status,
-            "premises": recorded_premises,
-            "findings": finding_ids,
-            "dead_ends": dead_ends,
-        }
-        if outcome.forced:
-            # The audit trail for a report the harness had to ask for.
-            completed["forced"] = True
-            completed["dropped"] = outcome.dropped
-        self.event_log.append(sid, actor, EventType.SUBAGENT_COMPLETED, completed)
-        md = [f"## {sq.sq_id}: {sq.question}", f"**Status:** {status}" + (f" — {reason}" if reason else "")]
-        if recorded_premises:
-            md.append("Premises: " + ", ".join(f"[{p}]" for p in recorded_premises))
-        if finding_ids:
-            md.append("Findings: " + ", ".join(f"[{f}]" for f in finding_ids))
-        if submission is not None and submission.summary:
-            md.append(submission.summary)
-        if dead_ends:
-            md.append("Dead ends: " + "; ".join(dead_ends))
-        self.notebook.append(sid, actor, "\n".join(md))
-
-    # -- writer phase --------------------------------------------------------
+    # -- writer phase (loop/writer.py) ---------------------------------------
 
     async def _writer_phase(self) -> tuple[str, list[dict]]:
-        """One fresh-context call: query + premises/findings + gaps in,
-        cited answer out (§6.5). Refuses to run over open coverage items."""
-        sid = self.config.session_id
-        if self.coverage.open_items(sid):
-            raise RuntimeError("writer invoked with open coverage items")  # harness bug guard
-        # Fold order, not created_seq: under concurrency the global creation
-        # order varies with interleaving; the fold order is journaled (M11).
-        premises = self._ordered_rows(1, self._writer_premises)
-        findings = self._ordered_rows(2, self._writer_findings)
-        sources = self._premise_sources(sid)
-        unresolved = [
-            (r["sq_id"], r["question"], f"{r['status']}: {r['reason'] or 'no reason recorded'}")
-            for r in self.coverage.all(sid)
-            if r["status"] in ("blocked", "dropped", "partial")
-        ]
-        # Pre-writer credence pass (§6.5): the writer receives computed
-        # confidence tiers and applies the hedging register — it never
-        # invents the tier.
-        credence = self._compute_credences()
-        confidence = {
-            row["node_id"]: self._annotation(credence, row["node_id"])
-            for rows in (premises, findings)
-            for row in rows
-            if row["node_id"] in credence.nodes
-        }
-        self._writer_view = (
-            premises, findings, sources, unresolved, confidence, self._premise_frames()
-        )
-        messages: list[dict] = [self._writer_head()]
-        # Proactive degradation (Phase 2): the writer prompt is rebuilt whole
-        # from the DAG, so "too big" is knowable before asking — clip
-        # evidence lines until the estimate fits (or level 2, the floor).
-        while (
-            self._writer_level < 2
-            and self._writer_estimate(messages) > self.config.max_context_tokens
-        ):
-            before = self._writer_estimate(messages)
-            self._writer_level += 1
-            messages = [self._writer_head()]
-            self._journal_compaction(
-                "harness", "proactive", "writer_clip", 0,
-                before, self._writer_estimate(messages), level=self._writer_level,
-            )
-        messages = self._drain_steering(messages)
-        resp, messages = await self._writer_complete(messages)
-        self.turns += 1
-        if resp.stop_reason == "max_tokens":
-            messages.append({"role": "assistant", "content": resp.content})
-            messages.append({"role": "user", "content": prompts.TRUNCATED_NUDGE})
-            resp, messages = await self._writer_complete(messages)
-            self.turns += 1
-        self._latest_draft = resp.text
-        return resp.text, messages
-
-    _WRITER_TEXT_CAPS: ClassVar[dict[int, int | None]] = {0: None, 1: 300, 2: 120}
-
-    def _writer_head(self) -> dict:
-        """The writer's base user message, rebuilt at the current reduction
-        level. Levels clip evidence TEXT only — node IDs, sources,
-        confidence tiers, and coverage gaps are never dropped, so the
-        citation universe is unchanged (degrade, don't die)."""
-        if self._writer_view is None:  # harness bug guard
-            raise RuntimeError("writer head requested before the writer view was built")
-        premises, findings, sources, unresolved, confidence, frames = self._writer_view
-        return {
-            "role": "user",
-            "content": prompts.writer_user_prompt(
-                self.config.query, premises, findings, sources, unresolved, confidence,
-                frames=frames,
-                max_text_chars=self._WRITER_TEXT_CAPS[self._writer_level],
-            ),
-        }
-
-    def _premise_frames(self) -> dict[str, str]:
-        """recency >= 2: per premise, the time it is evidence for (when not
-        the present) and the dates its spans state for it — what the writer
-        needs to keep figures from different periods apart. Empty for
-        sessions that record neither, so their prompts are unchanged."""
-        if not self.dated:
-            return {}
-        sid = self.config.session_id
-        dates: dict[str, list[dict]] = {}
-        for e in self.dag.edges_for_session(sid):
-            if e["edge_type"] == "extracts":
-                dates.setdefault(e["src_node_id"], []).append(json.loads(e["payload_json"] or "{}"))
-        frames: dict[str, str] = {}
-        for row in self.dag.nodes_for_session(sid, tier=1):
-            notes: list[str] = []
-            target = parse_interval(json.loads(row["payload_json"]).get("target_time"))
-            if target is not None:
-                notes.append(f"time frame: {describe_interval(target)}")
-            stated = stated_dates(dates.get(row["node_id"], []))
-            if stated:
-                notes.append("observed: " + ", ".join(describe_interval(iv) for iv in stated))
-            if notes:
-                frames[row["node_id"]] = "; ".join(notes)
-        return frames
-
-    def _writer_estimate(self, messages: list[dict]) -> int:
-        # Fresh context each writer round — no prior-usage anchor to floor it.
-        return (
-            len(prompts.writer_system(self.config)) + compaction.context_chars(messages)
-        ) // compaction.CHARS_PER_TOKEN
+        return await writer.writer_phase(self)
 
     async def _writer_complete(self, messages: list[dict]) -> tuple[ModelResponse, list[dict]]:
-        """Every writer-phase model call goes through here: budget-gated,
-        with overflow degradation. On context_overflow the head is rebuilt
-        at the next clip level (the tail — steering, nudges, repair rounds —
-        is preserved) and the turn retries; past level 2 the failure
-        propagates and the run halts as before. Returns (resp, messages)
-        because degradation rewrites the head."""
-        while True:
-            self._writer_gate()
-            try:
-                resp = await self.gateway.complete(
-                    prompts.build_writer_request(self.config, list(messages))
-                )
-                return resp, messages
-            except ModelCallFailed as exc:
-                if exc.kind == WALL_CLOCK_KIND:
-                    # Out of time even inside the grace: the wall-clock analogue
-                    # of a hard usd breach — halt with the best-effort answer.
-                    cap = self.config.budgets.max_wall_seconds
-                    raise BudgetExceeded("wall_seconds", cap * 1.25, cap) from exc
-                if exc.error_kind != ModelErrorKind.CONTEXT_OVERFLOW or self._writer_level >= 2:
-                    raise
-                before = self._writer_estimate(messages)
-                self._writer_level += 1
-                messages = [self._writer_head(), *messages[1:]]
-                self._journal_compaction(
-                    "harness", "overflow", "writer_clip", 0,
-                    before, self._writer_estimate(messages), level=self._writer_level,
-                )
+        return await writer.writer_complete(self, messages)
 
     # -- gap-filling (§3) ----------------------------------------------------
 
@@ -1757,18 +1013,7 @@ class OrchestratorLoop:
         return None
 
     def _coverage_headroom(self) -> bool:
-        """True while enough budget remains to be worth a coverage retry:
-        the headroom fraction of BOTH usd and token budgets, plus turns for
-        one useful subagent and the rewrite. Clock-free — wall time never
-        participates — so the decision replays byte-identically."""
-        sid = self.config.session_id
-        b = self.config.budgets
-        keep = b.coverage_gap_headroom
-        if self.ledger.spent_usd(sid) > b.max_usd * (1.0 - keep):
-            return False
-        if self.ledger.spent_tokens(sid) > b.max_total_tokens * (1.0 - keep):
-            return False
-        return b.max_turns - self._turns_held_back - self.turns >= MIN_SUBAGENT_TURNS + 1
+        return gates.coverage_headroom(self)
 
     async def _coverage_gap_fill(self, row: sqlite3.Row, coverage_rounds: int) -> None:
         """Re-dispatch one PARTIAL subquestion with its shortfall named. If
@@ -1887,94 +1132,10 @@ class OrchestratorLoop:
         failed_primary: list[dict] | None = None,
         check: CitationCheck | None = None,
     ) -> str:
-        """Mechanical appendix (harness-built, deterministic): a one-line
-        confidence tally over all claims (§10.3 — tiers, never raw numbers),
-        itemizing only the claims that carry a real warning — restating every
-        high-confidence claim verbatim drowned the signal the block exists
-        to surface — and the consulted-but-unused list (§6 stage 4)."""
-        sid = self.config.session_id
-        # A bare "---" reads as a markdown rule, and downstream readers (and
-        # judges) have mistaken this block for part of the answer — the
-        # boundary must say what it is.
-        lines = [
-            "",
-            "--- end of answer ---",
-            "Harness appendix — machine-generated metadata about the answer above; not part of the answer.",
-            "",
-            "Confidence (computed by the harness):",
-        ]
-        claims = [
-            row
-            for row in self.dag.nodes_for_session(sid, tier=4)
-            if not json.loads(row["payload_json"]).get("narrative")
-        ]
-        if not claims:
-            lines.append("- no supported claims were made")
-        else:
-            tally = Counter(
-                self._annotation(credence, row["node_id"]) for row in claims
-            )
-            summary = " · ".join(f"{n} {label}" for label, n in tally.most_common())
-            plural = "s" if len(claims) != 1 else ""
-            lines.append(f"- {len(claims)} claim{plural}: {summary}")
-        flagged = set(credence.flagged_claims)
-        for row in claims:
-            nid = row["node_id"]
-            nc = credence.nodes[nid]
-            worth_itemizing = (
-                nid in flagged
-                or render_tier(nc.credence) != "high"  # true tier, not the single-source cap
-                or nc.conflicted
-                or bool(nc.superseded_by)
-                or nc.stale
-                or nc.undated
-            )
-            if not worth_itemizing:
-                continue
-            text = json.loads(row["payload_json"])["text"]
-            lines.append(f"- \"{text}\" — {self._annotation(credence, nid)} confidence")
-        if self.sentence_check and check is not None:
-            # Every sentence the harness could not defend, and how many it
-            # did not try to (narrative sentences carry no evidence by rule).
-            if check.failing:
-                lines += [
-                    "",
-                    "Unverified sentences (marked [unverified] above; the citation check "
-                    "failed and repair did not fix it):",
-                ]
-                for index in sorted(check.failing):
-                    lines.append(f"- \"{check.segments[index].text}\"")
-                    lines += [f"  - {problem}" for problem in check.failing[index]]
-            narrative = sum(1 for s in check.segments if s.narrative and not s.structure)
-            if narrative:
-                plural = "s" if narrative != 1 else ""
-                lines += [
-                    "",
-                    f"Narrative sentence{plural} (uncited by design; no figures or "
-                    f"quotations): {narrative}",
-                ]
-        if failed_primary:
-            lines += ["", "Primary sources that could not be read (high-tier fetches yielding no citable text):"]
-            lines += [f"- {f['url']} — {f['note']}" for f in failed_primary]
-        if omissions.unused_documents:
-            lines += ["", "Consulted but unused (fetched, but no recorded evidence reached the answer):"]
-            lines += [
-                f"- {d['url']}" + (f" — {d['note']}" if d.get("note") else "")
-                for d in omissions.unused_documents
-            ]
-        if omissions.uncited_premises:
-            lines += ["", "Recorded but uncited premises:"]
-            lines += [f"- {p['text']}" for p in omissions.uncited_premises]
-        return "\n".join(lines)
+        return writer.build_appendix(self, credence, omissions, failed_primary, check)
 
     def _low_confidence_lines(self, credence: CredenceReport) -> list[str]:
-        sid = self.config.session_id
-        by_id = {row["node_id"]: row for row in self.dag.nodes_for_session(sid, tier=4)}
-        out = []
-        for nid in credence.flagged_claims:
-            text = json.loads(by_id[nid]["payload_json"])["text"] if nid in by_id else nid
-            out.append(f"{self._annotation(credence, nid)}: {text}")
-        return out
+        return writer.low_confidence_lines(self, credence)
 
     def _premise_sources(self, sid: str) -> dict[str, str]:
         """premise node_id -> URL of its first cited span's document."""
@@ -1989,133 +1150,24 @@ class OrchestratorLoop:
                 sources[row["node_id"]] = doc["url"]
         return sources
 
-    # -- citation check ------------------------------------------------------
+    # -- citation check & gates (loop/writer.py, loop/gates.py) --------------
 
     async def _cite_check_with_repair(self, answer: str, writer_messages: list[dict]):
-        sid = self.config.session_id
-        structure = self.config.structure_lines_narrative
-
-        def run_check(text: str) -> CitationCheck:
-            return check_citations(
-                text, sid, self.dag,
-                structure_lines_narrative=structure, sentence_check=self.sentence_check,
-                final_answer=self.short_answer,
-            )
-
-        def remember(text: str, result: CitationCheck) -> None:
-            # What a budget halt falls back to (_best_effort_answer). With the
-            # sentence check on it is the MARKED draft: a repair call that
-            # trips a budget gate never returns, and the reader must still be
-            # shown which sentences failed. The unmarked text stays the one
-            # sent back to the writer.
-            self._latest_draft = mark_unverified(text, result) if self.sentence_check else text
-            self._latest_problems = list(result.problems)
-
-        check = run_check(answer)
-        remember(answer, check)
-        rounds = 0
-        while not check.ok and rounds < MAX_REPAIR_ROUNDS:
-            rounds += 1
-            problems = "\n".join(f"- {p}" for p in check.problems)
-            writer_messages.append({"role": "assistant", "content": [{"type": "text", "text": answer}]})
-            writer_messages.append(
-                {
-                    "role": "user",
-                    "content": prompts.repair_template(self.config).format(problems=problems),
-                }
-            )
-            resp, writer_messages = await self._writer_complete(writer_messages)
-            self.turns += 1
-            answer = resp.text
-            check = run_check(answer)
-            remember(answer, check)
-        if self.sentence_check and not check.ok:
-            # Repair is exhausted. The answer still ships (as partial), but the
-            # reader is shown exactly which sentences could not be defended.
-            # Offsets in `check` refer to the unmarked text, which is all the
-            # callers use them for; the marked text is what gets emitted.
-            answer = mark_unverified(answer, check)
-        return answer, check
-
-    # -- gates ---------------------------------------------------------------
+        return await writer.cite_check_with_repair(self, answer, writer_messages)
 
     def _gate(self) -> bool:
-        """Research-side stop gate (§3 priority order). True = stop dispatching,
-        with the tripped cap named in self.gate_reason — "budget exhausted"
-        without saying WHICH budget makes runs undiagnosable.
-
-        Gate slots for the gap-fill milestone: coverage-completeness stop and
-        saturation (no new premise clusters in the last K waves)."""
-        if self.halt_requested:
-            raise HaltRequested()
-        sid = self.config.session_id
-        elapsed = self.clock.monotonic() - self._start_mono
-        try:
-            self.ledger.check_caps(sid, self.config.budgets, elapsed)
-        except BudgetExceeded as exc:
-            if exc.category == "usd" and exc.spent >= self.config.budgets.max_usd * 1.25:
-                raise  # hard breach: not even a writer call is affordable
-            self.gate_reason = _cap_reason(exc)
-            return True
-        if self.turns >= self.config.budgets.max_turns - self._turns_held_back:
-            self.gate_reason = f"turn budget ({self.config.budgets.max_turns}) exhausted"
-            return True
-        # Writer wall reserve (M15.8): stop research while the writer still
-        # has time. The reason names the limit, not the live elapsed, so the
-        # coverage row it lands in reads identically on replay.
-        reserve = self.config.budgets.writer_wall_reserve
-        cap = self.config.budgets.max_wall_seconds
-        if reserve > 0 and elapsed >= cap * (1.0 - reserve):
-            self.gate_reason = (
-                f"wall-clock reserve for the writer reached "
-                f"({int(reserve * 100)}% of {cap}s held back)"
-            )
-            return True
-        self.gate_reason = None
-        return False
+        return gates.research_gate(self)
 
     def _wall_budget(self) -> tuple[float, float]:
-        """(elapsed_s, cap_s) for the gateway's in-call deadline. Research
-        calls get the budget itself; once the writer gate has run, writer and
-        repair calls get the same 1.25x grace the usd cap gives them."""
-        cap = self.config.budgets.max_wall_seconds * (1.25 if self._wall_grace else 1.0)
-        return self.clock.monotonic() - self._start_mono, cap
+        return gates.wall_budget(self)
 
     def _writer_gate(self) -> None:
-        """The writer/repair calls run inside the 1.25x usd grace; only a hard
-        breach halts them (the forced answer must be writable, §3 rule 1)."""
-        if self.halt_requested:
-            raise HaltRequested()
-        self._wall_grace = True
-        usd = self.ledger.spent_usd(self.config.session_id)
-        if usd >= self.config.budgets.max_usd * 1.25:
-            raise BudgetExceeded("usd", usd, self.config.budgets.max_usd)
+        gates.writer_gate(self)
 
     # -- finishing -----------------------------------------------------------
 
     def _best_effort_answer(self, exc: BudgetExceeded) -> str:
-        if self.config.halt_keeps_draft and self._latest_draft:
-            # The writer already produced a report; what the budget cut was a
-            # repair or rewrite round. Ship the draft, say what is unresolved.
-            lines = [
-                f"PARTIAL — budget exhausted ({exc.category}) after a draft was written; "
-                "this is the latest draft, not a verified report.",
-                f"Query: {self.config.query}",
-            ]
-            if self._latest_problems:
-                lines.append(f"{len(self._latest_problems)} citation problem(s) left unresolved:")
-                lines += [f"- {p}" for p in self._latest_problems]
-            lines += ["", self._latest_draft]
-            return "\n".join(lines)
-        premises = self.dag.nodes_for_session(self.config.session_id, tier=1)
-        lines = [
-            f"PARTIAL — budget exhausted ({exc.category}) before an answer could be written.",
-            f"Query: {self.config.query}",
-            "Premises recorded before halt:" if premises else "No premises were recorded before halt.",
-        ]
-        for row in premises:
-            lines.append(f"- {json.loads(row['payload_json'])['text']}")
-        return "\n".join(lines)
+        return writer.best_effort_answer(self, exc)
 
     def _finish(self, sid: str, status: str, answer_blob: str | None) -> None:
         totals = self.ledger.totals(sid)

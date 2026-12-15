@@ -11,22 +11,12 @@ import sqlite3
 from dataclasses import dataclass
 
 from parsec.config import CacheMode, Clock, RunConfig, legacy_flag_overrides
-from parsec.gateway.gateway import ModelGateway
 from parsec.gateway.replay_adapter import ReplayAdapter
-from parsec.loop.agent import OrchestratorLoop, RunResult
-from parsec.retrieval.fetcher import Fetcher
-from parsec.retrieval.providers import build_search_provider
+from parsec.loop.agent import RunResult
+from parsec.runtime import build_runtime
 from parsec.store.blobs import BlobStore
-from parsec.store.coverage import CoverageLedger
-from parsec.store.dag import DagStore
-from parsec.store.documents import DocumentStore
 from parsec.store.event_log import EventLog
-from parsec.store.ledger import Ledger
-from parsec.store.notebook import Notebook
 from parsec.store.sessions import SessionStore
-from parsec.store.spans import SpanStore
-from parsec.tools.base import ToolContext, ToolRegistry
-from parsec.tools.subagent import subagent_tools
 
 
 @dataclass
@@ -70,29 +60,21 @@ async def run_replay(
         }
     )
 
-    ledger = Ledger(conn, clock)
-    documents = DocumentStore(conn, clock)
-    spans = SpanStore(conn)
-    dag = DagStore(conn, event_log)
-
     adapter = ReplayAdapter(event_log, blobs, original_session_id)
-    gateway = ModelGateway(adapter, event_log, blobs, ledger, replay_config)
-
-    fetcher = Fetcher(documents, blobs, clock, CacheMode.REPLAY)
-    # Registry composition must match the recording (tool schemas feed prompt
-    # hashes) — same tools, config-driven, cache-only provider.
-    provider = build_search_provider(replay_config, conn, clock)
-    registry = ToolRegistry(
-        subagent_tools(replay_config, provider, fetcher, spans, dag, documents)
+    rt = build_runtime(
+        replay_config,
+        conn,
+        blobs,
+        clock,
+        adapter,
+        cache_mode=CacheMode.REPLAY,
+        respect_robots=False,
+        parent_session_id=original_session_id,
+        event_log=event_log,
+        sessions=sessions,
     )
-    ctx = ToolContext(conn, blobs, event_log, ledger, replay_config, clock)
-
-    coverage = CoverageLedger(conn, event_log)
-    notebook = Notebook(conn, event_log, clock)
-    loop = OrchestratorLoop(
-        replay_config, gateway, registry, ctx, sessions, dag, spans, documents,
-        coverage, notebook, parent_session_id=original_session_id,
-    )
+    fetcher = rt.fetcher
+    loop = rt.loop
     # Re-inject the recorded steering at the recorded turn indices so a
     # steered session replays to identical prompts, and feed the recorded
     # join order to the deterministic scheduler (M11): a parallel replay
