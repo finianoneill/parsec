@@ -289,6 +289,7 @@ class OrchestratorLoop:
         self._sm = sm
         self._start_mono = self.clock.monotonic()
         self.gateway.wall_budget = self._wall_budget
+        self.registry.wall_budget = self._wall_budget
 
         try:
             subquestions = await self._plan()

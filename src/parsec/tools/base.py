@@ -8,14 +8,16 @@ enters model context, with an explicit marker when truncation occurred.
 
 from __future__ import annotations
 
+import asyncio
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ValidationError
 
 from parsec.canonical import canonical_json, sha256_hex
-from parsec.config import Clock, RunConfig
+from parsec.config import CacheMode, Clock, RunConfig
 from parsec.models.events import EventType
 from parsec.models.tools import ToolIntent, ToolResult
 from parsec.store.blobs import BlobStore
@@ -73,6 +75,9 @@ def tool_spec(tool: Tool, config: RunConfig) -> tuple[str, type[BaseModel]]:
 class ToolRegistry:
     def __init__(self, tools: list[Tool]):
         self._tools = {t.name: t for t in sorted(tools, key=lambda t: t.name)}
+        # Optional (elapsed_s, cap_s) wall-budget hook wired by OrchestratorLoop.
+        # Enforced on live runs only so replays never depend on wall time.
+        self.wall_budget: Callable[[], tuple[float, float]] | None = None
 
     @property
     def names(self) -> list[str]:
@@ -123,7 +128,7 @@ class ToolRegistry:
 
         start = ctx.clock.monotonic()
         try:
-            full, context_text = await tool.run(validated, ctx)
+            full, context_text = await self._run_with_deadline(tool, validated, ctx)
         except Exception as exc:  # tool failure surfaces to the model, not the loop
             result = ToolResult(
                 tool_use_id=intent.tool_use_id,
@@ -146,6 +151,29 @@ class ToolRegistry:
             truncated_text=truncated,
         )
         return self._record(result, ctx, intent_seq)
+
+    async def _run_with_deadline(
+        self, tool: Tool, validated: Any, ctx: ToolContext
+    ) -> tuple[dict, str]:
+        if (
+            self.wall_budget is None
+            or ctx.config.adapter == "replay"
+            or ctx.config.cache_mode == CacheMode.REPLAY
+        ):
+            return await tool.run(validated, ctx)
+        elapsed, cap = self.wall_budget()
+        remaining = cap - elapsed
+        if remaining <= 0:
+            raise TimeoutError(f"wall-clock budget ({int(cap)}s) exhausted before tool call")
+        try:
+            async with asyncio.timeout(remaining) as cm:
+                return await tool.run(validated, ctx)
+        except TimeoutError as exc:
+            if cm.expired():
+                raise TimeoutError(
+                    f"wall-clock budget ({int(cap)}s) exhausted mid-tool"
+                ) from exc
+            raise
 
     @staticmethod
     def _truncate(text: str, limit: int, full_blob: str) -> str:

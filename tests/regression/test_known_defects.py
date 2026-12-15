@@ -553,7 +553,6 @@ def test_e8_export_case_refuses_unscoped_multi_session_data(tmp_path, capsys):
 # -- Fetcher & robots hardening -----------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="fetcher-hardening: SSRF and redirect validation")
 @pytest.mark.parametrize(
     "url",
     [
@@ -572,6 +571,7 @@ async def test_fetcher_blocks_private_targets_and_redirects(url, db, blobs, cloc
     import httpx
 
     from parsec.config import CacheMode
+    from parsec.errors import UnsafeURL
     from parsec.retrieval.fetcher import Fetcher
 
     seen: list[str] = []
@@ -586,18 +586,18 @@ async def test_fetcher_blocks_private_targets_and_redirects(url, db, blobs, cloc
         DocumentStore(db, clock), blobs, clock, CacheMode.RECORD,
         transport=httpx.MockTransport(handler),
     )
-    with pytest.raises(Exception):  # noqa: B017
+    with pytest.raises(UnsafeURL):
         await fetcher.fetch(url)
     assert not any("169.254.169.254" in u or "127.0.0.1" in u or "10.0.0.1" in u for u in seen)
 
 
-@pytest.mark.xfail(strict=True, reason="fetcher-hardening: transient 5xx must not poison cache")
 async def test_fetcher_does_not_cache_transient_503(db, blobs, clock):
     """A transient 503 response must not be cached in cache_index so a
     subsequent live-prefer-cache fetch retries and gets the recovered page."""
     import httpx
 
     from parsec.config import CacheMode
+    from parsec.errors import TransientFetchError
     from parsec.retrieval.fetcher import Fetcher
 
     calls = 0
@@ -616,7 +616,7 @@ async def test_fetcher_does_not_cache_transient_503(db, blobs, clock):
     transport = httpx.MockTransport(handler)
     docs = DocumentStore(db, clock)
     f1 = Fetcher(docs, blobs, clock, CacheMode.LIVE_PREFER_CACHE, transport=transport)
-    with pytest.raises(Exception):  # noqa: B017
+    with pytest.raises(TransientFetchError):
         await f1.fetch("https://example.test/flaky")
 
     f2 = Fetcher(docs, blobs, clock, CacheMode.LIVE_PREFER_CACHE, transport=transport)
@@ -626,13 +626,13 @@ async def test_fetcher_does_not_cache_transient_503(db, blobs, clock):
     assert "Recovered page content." in doc.text
 
 
-@pytest.mark.xfail(strict=True, reason="fetcher-hardening: response body size cap")
 async def test_fetcher_rejects_oversized_body(db, blobs, clock):
     """A response exceeding the size cap (e.g. 12 MB) must be rejected without
     archiving the body into the blob store."""
     import httpx
 
     from parsec.config import CacheMode
+    from parsec.errors import ResponseTooLarge
     from parsec.retrieval.fetcher import Fetcher
 
     big = b"A" * (12 * 1024 * 1024)
@@ -644,12 +644,11 @@ async def test_fetcher_rejects_oversized_body(db, blobs, clock):
         DocumentStore(db, clock), blobs, clock, CacheMode.RECORD,
         transport=httpx.MockTransport(handler),
     )
-    with pytest.raises(Exception):  # noqa: B017
+    with pytest.raises(ResponseTooLarge):
         await fetcher.fetch("https://example.test/huge")
     assert list(blobs.root.glob("*/*")) == []
 
 
-@pytest.mark.xfail(strict=True, reason="fetcher-hardening: RFC 9309 robots 5xx/unreachable disallow")
 @pytest.mark.parametrize("mode", ["503", "network_error"])
 async def test_robots_5xx_and_unreachable_disallow(mode, db, clock):
     """Per RFC 9309, a 5xx or unreachable robots.txt must be treated as full
@@ -671,7 +670,6 @@ async def test_robots_5xx_and_unreachable_disallow(mode, db, clock):
     assert db.execute("SELECT COUNT(*) FROM robots_cache").fetchone()[0] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="fetcher-hardening: wall-clock deadline on live tool dispatch")
 async def test_tool_dispatch_is_cut_at_wall_clock_budget(db, blobs, event_log, ledger, sessions, config, clock):
     """A hanging live tool call must be cancelled at the remaining wall-clock
     budget instead of hanging past max_wall_seconds."""

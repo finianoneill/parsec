@@ -16,7 +16,13 @@ import httpx
 
 from parsec import ids
 from parsec.config import CacheMode, Clock
-from parsec.errors import CacheMiss
+from parsec.errors import CacheMiss, TransientFetchError
+from parsec.retrieval.net import (
+    MAX_FETCH_BYTES,
+    HostResolver,
+    safe_get,
+    validate_target_url,
+)
 from parsec.store.blobs import BlobStore
 from parsec.store.documents import DocumentStore
 from parsec.store.event_log import CURRENT_STREAM
@@ -27,6 +33,12 @@ _TRACKING_PARAMS = {"fbclid", "gclid", "ref"}
 USER_AGENT = "parsec-research-harness/0.1 (+local-first; polite)"
 FETCH_TIMEOUT_S = 20.0
 PER_DOMAIN_MIN_INTERVAL_S = 1.0
+
+
+class _RobotsBlocked(Exception):
+    def __init__(self, license_url: str | None = None):
+        self.license_url = license_url
+        super().__init__("blocked by robots.txt")
 
 
 def canonicalize_url(url: str) -> str:
@@ -77,6 +89,9 @@ class Fetcher:
         transport: httpx.AsyncBaseTransport | None = None,
         robots=None,  # RobotsPolicy | None; None = don't consult robots
         user_agent: str = USER_AGENT,
+        max_bytes: int = MAX_FETCH_BYTES,
+        timeout_s: float = FETCH_TIMEOUT_S,
+        resolver: HostResolver | None = None,
     ):
         self.documents = documents
         self.blobs = blobs
@@ -85,6 +100,9 @@ class Fetcher:
         self._transport = transport
         self.robots = robots
         self.user_agent = user_agent
+        self.max_bytes = max_bytes
+        self.timeout_s = timeout_s
+        self._resolver = resolver
         self._last_fetch_by_domain: dict[str, float] = {}
         # Replay/fork pinning (T4, M14.2): (stream_id, cache_key) -> the
         # doc_hashes the session being re-executed recorded for that URL in
@@ -145,34 +163,47 @@ class Fetcher:
     async def _live_fetch(self, canonical_url: str, cache_key: str) -> FetchedDoc:
         from parsec.retrieval.extract import EXTRACTOR_VERSION, extract_published, extract_text
 
-        if self.robots is not None:
-            decision = await self.robots.check(canonical_url)
-            if not decision.allowed:
-                return self._record_outcome(
-                    canonical_url, cache_key, "blocked_by_robots", 999, decision.license_url
-                )
+        await validate_target_url(
+            canonical_url, resolve=self._transport is None, resolver=self._resolver
+        )
 
-        domain = urlsplit(canonical_url).netloc
-        last = self._last_fetch_by_domain.get(domain)
-        if last is not None:
-            wait = PER_DOMAIN_MIN_INTERVAL_S - (self.clock.monotonic() - last)
-            if wait > 0:
-                await self.clock.sleep(wait)
-        self._last_fetch_by_domain[domain] = self.clock.monotonic()
+        async def _before_hop(hop_url: str) -> None:
+            if self.robots is not None:
+                decision = await self.robots.check(hop_url)
+                if not decision.allowed:
+                    raise _RobotsBlocked(decision.license_url)
+            domain = urlsplit(hop_url).netloc.lower()
+            last = self._last_fetch_by_domain.get(domain)
+            if last is not None:
+                wait = PER_DOMAIN_MIN_INTERVAL_S - (self.clock.monotonic() - last)
+                if wait > 0:
+                    await self.clock.sleep(wait)
+            self._last_fetch_by_domain[domain] = self.clock.monotonic()
 
-        async with httpx.AsyncClient(
-            transport=self._transport,
-            follow_redirects=True,
-            timeout=FETCH_TIMEOUT_S,
-            headers={"User-Agent": self.user_agent},
-        ) as client:
-            resp = await client.get(canonical_url)
+        try:
+            resp = await safe_get(
+                canonical_url,
+                headers={"User-Agent": self.user_agent},
+                max_bytes=self.max_bytes,
+                total_timeout_s=self.timeout_s,
+                transport=self._transport,
+                resolver=self._resolver,
+                before_hop=_before_hop,
+            )
+        except _RobotsBlocked as exc:
+            return self._record_outcome(
+                canonical_url, cache_key, "blocked_by_robots", 999, exc.license_url
+            )
 
         if resp.status_code == 402:  # machine-negotiable licensing (Cloudflare 402 / RSL)
             license_url = None
             if self.robots is not None:
-                license_url = (await self.robots.check(canonical_url)).license_url
+                license_url = (await self.robots.check(resp.url)).license_url
             return self._record_outcome(canonical_url, cache_key, "licensed", 402, license_url)
+
+        if resp.status_code >= 500 or resp.status_code == 429:
+            # Never poison the fetch cache with a transient server/rate-limit error.
+            raise TransientFetchError(f"HTTP {resp.status_code} fetching {resp.url}")
 
         raw = resp.content
         content_type = resp.headers.get("content-type")

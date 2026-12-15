@@ -79,3 +79,15 @@ class ToolValidationError(ParsecError):
 
 class HaltRequested(ParsecError):
     """User abort (SIGINT) or explicit halt."""
+
+
+class UnsafeURL(ParsecError):
+    """Fetch target rejected by SSRF / scheme / redirect safety rules."""
+
+
+class ResponseTooLarge(ParsecError):
+    """HTTP response exceeded the configured byte limit."""
+
+
+class TransientFetchError(ParsecError):
+    """Transient HTTP error (5xx / 429) that must not be cached."""

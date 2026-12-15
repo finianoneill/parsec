@@ -62,6 +62,16 @@
 
 ### Fixed
 
+- **Web-facing fetcher, `robots.txt` and tool-timeout hardening.** Live fetches
+  and `robots.txt` lookups now validate schemes, hostnames and resolved IPs on
+  the initial URL and on every redirect hop (capped at 5), blocking loopback,
+  private, link-local/metadata (`169.254.169.254`) and local targets before any
+  request is sent. Responses stream under a 10 MiB page cap (500 KiB truncation
+  for `robots.txt`) and a single total request timeout rather than per-read
+  timeouts. Transient `5xx` and `429` responses are no longer written to the
+  fetch cache. Per RFC 9309, `5xx` or unreachable `robots.txt` responses are
+  treated as full disallow and left uncached. Live tool calls are now bounded
+  by the session's remaining wall-clock budget (replays stay clock-free).
 - **Scoped case creation and export.** `parsec eval make-case <session>` now
   walks only the selected session's referenced rows and blobs and writes a
   portable `corpus/` directly instead of copying the entire `data/` directory,
